@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mcg-cert-utils - Professional Certificate Signing Request Tool</title>
+    <meta name="description" content="Generate SSL/TLS Certificate Signing Requests (CSR) securely in your browser. Client-side encryption, no data sent to servers.">
+
+    <!-- Forge.js for cryptographic operations -->
+    <script src="https://cdn.jsdelivr.net/npm/node-forge@1.3.1/dist/forge.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --color-primary: #0969da;
+            --color-primary-hover: #0860ca;
+            --color-success: #1a7f37;
+            --color-danger: #cf222e;
+            --color-accent: #8250df;
+            --color-fg-default: #1f2328;
+            --color-fg-muted: #636c76;
+            --color-fg-subtle: #6e7781;
+            --color-canvas-default: #ffffff;
+            --color-canvas-subtle: #f6f8fa;
+            --color-canvas-inset: #f6f8fa;
+            --color-border-default: #d0d7de;
+            --color-border-muted: #d8dee4;
+            --color-btn-bg: #f6f8fa;
+            --color-btn-border: rgba(31,35,40,0.15);
+            --color-btn-shadow: 0 1px 0 rgba(31,35,40,0.04);
+            --color-btn-hover-bg: #f3f4f6;
+            --color-btn-hover-border: rgba(31,35,40,0.15);
+            --shadow-small: 0 1px 0 rgba(31,35,40,0.04);
+            --shadow-medium: 0 3px 6px rgba(140,149,159,0.15);
+            --shadow-large: 0 8px 24px rgba(140,149,159,0.2);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+            background: var(--color-canvas-subtle);
+            min-height: 100vh;
+            padding: 24px;
+            color: var(--color-fg-default);
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1012px;
+            margin: 0 auto;
+            background: var(--color-canvas-default);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--color-border-default);
+            background: var(--color-canvas-default);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-left h1 {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--color-fg-default);
+        }
+
+        .header-nav {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+        }
+
+        .nav-item {
+            position: relative;
+            cursor: pointer;
+            padding: 8px 12px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--color-fg-default);
+            border-radius: 6px;
+            transition: background-color 0.15s ease;
+        }
+
+        .nav-item:hover {
+            background-color: var(--color-canvas-subtle);
+        }
+
+        .nav-item.active {
+            background-color: var(--color-canvas-subtle);
+        }
+
+        .submenu {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            margin-top: 4px;
+            background: var(--color-canvas-default);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            box-shadow: var(--shadow-large);
+            min-width: 200px;
+            z-index: 1000;
+        }
+
+        .nav-item:hover .submenu,
+        .submenu:hover {
+            display: block;
+        }
+
+        .submenu-item {
+            padding: 8px 16px;
+            font-size: 14px;
+            color: var(--color-fg-default);
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+            border-bottom: 1px solid var(--color-border-default);
+        }
+
+        .submenu-item:last-child {
+            border-bottom: none;
+        }
+
+        .submenu-item:hover {
+            background-color: var(--color-canvas-subtle);
+        }
+
+        .submenu-item.active {
+            background-color: var(--color-canvas-subtle);
+            font-weight: 600;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 24px;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-section {
+            margin-bottom: 24px;
+        }
+
+        .section-header {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--color-fg-default);
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--color-border-default);
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            font-size: 14px;
+            color: var(--color-fg-default);
+        }
+
+        .form-group label .required {
+            color: var(--color-danger);
+            margin-left: 2px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 5px 12px;
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+            color: var(--color-fg-default);
+            background-color: var(--color-canvas-default);
+            box-shadow: var(--shadow-small);
+            transition: all 0.15s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 3px rgba(9,105,218,0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+            font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+            line-height: 1.5;
+        }
+
+        .form-group input[type="file"] {
+            padding: 8px 12px;
+            cursor: pointer;
+            background-color: var(--color-canvas-subtle);
+        }
+
+        .form-group input[type="file"]::file-selector-button {
+            padding: 5px 16px;
+            margin-right: 12px;
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            background-color: var(--color-btn-bg);
+            color: var(--color-fg-default);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .form-group input[type="file"]::file-selector-button:hover {
+            background-color: var(--color-btn-hover-bg);
+            border-color: var(--color-border-muted);
+        }
+
+        .form-group .hint {
+            font-size: 12px;
+            color: var(--color-fg-muted);
+            margin-top: 4px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            accent-color: var(--color-primary);
+        }
+
+        .checkbox-item label {
+            margin: 0;
+            cursor: pointer;
+            font-weight: 400;
+            font-size: 14px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            line-height: 20px;
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+            border: 1px solid;
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .btn-primary {
+            color: #ffffff;
+            background-color: #2da44e;
+            border-color: rgba(31,35,40,0.15);
+            box-shadow: 0 1px 0 rgba(31,35,40,0.1), inset 0 1px 0 rgba(255,255,255,0.03);
+        }
+
+        .btn-primary:hover {
+            background-color: #2c974b;
+            border-color: rgba(31,35,40,0.15);
+        }
+
+        .btn-secondary {
+            color: var(--color-fg-default);
+            background-color: var(--color-btn-bg);
+            border-color: var(--color-btn-border);
+            box-shadow: var(--color-btn-shadow);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--color-btn-hover-bg);
+            border-color: var(--color-btn-hover-border);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .alert {
+            padding: 16px;
+            margin-bottom: 16px;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .alert-success {
+            color: var(--color-success);
+            background-color: #dafbe1;
+            border-color: rgba(26,127,55,0.18);
+        }
+
+        .alert-error {
+            color: var(--color-danger);
+            background-color: #ffebe9;
+            border-color: rgba(207,34,46,0.18);
+        }
+
+        .alert-info {
+            color: #0969da;
+            background-color: #ddf4ff;
+            border-color: rgba(9,105,218,0.18);
+        }
+
+        .result-box {
+            background: var(--color-canvas-subtle);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+
+        .result-box h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--color-fg-default);
+        }
+
+        .result-box textarea {
+            width: 100%;
+            height: 200px;
+            font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+            font-size: 12px;
+            background: var(--color-canvas-default);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            padding: 12px;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .footer {
+            background: var(--color-canvas-subtle);
+            padding: 16px 24px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--color-fg-muted);
+            border-top: 1px solid var(--color-border-default);
+        }
+
+        .footer a {
+            color: var(--color-primary);
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 0;
+            }
+
+            .container {
+                border-radius: 0;
+                border-left: none;
+                border-right: none;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .tab-content {
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <h1>mcg-cert-utils</h1>
+            </div>
+            <div class="header-nav">
+                <div class="nav-item active" id="nav-generate" onclick="switchView('generate')">
+                    Generate CSR
+                    <div class="submenu" onclick="event.stopPropagation()">
+                        <div class="submenu-item active" onclick="switchView('generate')">Generate New CSR</div>
+                        <div class="submenu-item" onclick="switchView('generated')">View Generated CSR</div>
+                    </div>
+                </div>
+                <div class="nav-item" id="nav-decode" onclick="switchView('decode')">
+                    Decode CSR
+                </div>
+            </div>
+        </div>
+
+        <div id="generate" class="tab-content active">
+            <div class="alert alert-info">
+                ℹ️ All cryptographic operations are performed in your browser. Your private key never leaves your device.
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">Certificate Details</div>
+
+                <div class="form-group">
+                    <label for="commonName">Common Name (Domain) <span class="required">*</span></label>
+                    <input type="text" id="commonName" placeholder="www.example.com" required>
+                    <div class="hint">The fully qualified domain name (FQDN) for your certificate</div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="organization">Organization <span class="required">*</span></label>
+                        <input type="text" id="organization" placeholder="Example Corp" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="organizationalUnit">Department/OU</label>
+                        <input type="text" id="organizationalUnit" placeholder="IT Department">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="locality">City <span class="required">*</span></label>
+                        <input type="text" id="locality" placeholder="San Francisco" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="state">State/Province <span class="required">*</span></label>
+                        <input type="text" id="state" placeholder="California" required>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="country">Country Code <span class="required">*</span></label>
+                        <input type="text" id="country" placeholder="US" maxlength="2" required>
+                        <div class="hint">2-letter ISO code (e.g., US, GB, CA)</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Email Address</label>
+                        <input type="email" id="email" placeholder="admin@example.com">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="san">Subject Alternative Names (SAN)</label>
+                    <textarea id="san" placeholder="www.example.com&#10;example.com&#10;*.example.com"></textarea>
+                    <div class="hint">One domain per line. Include your common name and any additional domains/subdomains.</div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">Cryptographic Settings</div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="keySize">Key Size</label>
+                        <select id="keySize">
+                            <option value="2048">2048 bits (Standard)</option>
+                            <option value="3072">3072 bits (High Security)</option>
+                            <option value="4096" selected>4096 bits (Maximum Security)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="hashAlgorithm">Signature Algorithm</label>
+                        <select id="hashAlgorithm">
+                            <option value="sha256" selected>SHA-256 (Recommended)</option>
+                            <option value="sha384">SHA-384</option>
+                            <option value="sha512">SHA-512</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">Key Usage</div>
+                <div class="checkbox-group">
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuDigitalSignature" checked>
+                        <label for="kuDigitalSignature">Digital Signature</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuKeyEncipherment" checked>
+                        <label for="kuKeyEncipherment">Key Encipherment</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuNonRepudiation">
+                        <label for="kuNonRepudiation">Non-Repudiation</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuDataEncipherment">
+                        <label for="kuDataEncipherment">Data Encipherment</label>
+                    </div>
+                </div>
+                <div class="hint" style="margin-top: 12px;">Standard for web servers: Digital Signature + Key Encipherment</div>
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">Extended Key Usage</div>
+                <div class="checkbox-group">
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuServerAuth" checked>
+                        <label for="ekuServerAuth">Server Authentication</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuClientAuth">
+                        <label for="ekuClientAuth">Client Authentication</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuCodeSigning">
+                        <label for="ekuCodeSigning">Code Signing</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuEmailProtection">
+                        <label for="ekuEmailProtection">Email Protection</label>
+                    </div>
+                </div>
+                <div class="hint" style="margin-top: 12px;">Server Authentication is standard for HTTPS/TLS certificates</div>
+            </div>
+
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="generateCSR()">
+                    ⚡ Generate CSR
+                </button>
+                <button class="btn btn-secondary" onclick="clearForm()">
+                    Clear Form
+                </button>
+            </div>
+        </div>
+
+        <div id="decode" class="tab-content">
+            <div class="alert alert-info">
+                ℹ️ Upload a CSR file or paste the CSR text below to decode and view its details.
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">CSR Input</div>
+
+                <div class="form-group">
+                    <label for="csrFile">Upload CSR File</label>
+                    <input type="file" id="csrFile" accept=".csr,.pem,.txt" onchange="handleCSRFileUpload(event)" style="margin-bottom: 16px;">
+                    <div class="hint" style="margin-bottom: 24px;">Upload a .csr, .pem, or .txt file containing your CSR</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="csrInput">Or Paste Certificate Signing Request (PEM)</label>
+                    <textarea id="csrInput" rows="12" placeholder="-----BEGIN CERTIFICATE REQUEST-----&#10;MIICvDCCAaQCAQAwdzELMAkGA1UEBhMCVVMxEzARBgNVBAgMCkNhbGlmb3JuaWEx&#10;...&#10;-----END CERTIFICATE REQUEST-----"></textarea>
+                    <div class="hint">Paste the entire CSR including BEGIN and END markers</div>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="decodeCSR()">
+                        🔍 Decode CSR
+                    </button>
+                    <button class="btn btn-secondary" onclick="clearDecoder()">
+                        Clear
+                    </button>
+                </div>
+            </div>
+
+            <div id="decodeResult"></div>
+        </div>
+
+        <div id="generated" class="tab-content">
+            <div id="generationResult"></div>
+        </div>
+
+        <div class="footer">
+            mcg-cert-utils v1.0 | 100% Client-Side | Your private key never leaves your device |
+            <a href="https://github.com/yourusername/mcg-cert-util" style="color: var(--primary-color);">Open Source</a>
+        </div>
+    </div>
+
+    <script>
+        function switchView(viewName) {
+            // Update navigation items
+            document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+            document.querySelectorAll('.submenu-item').forEach(item => item.classList.remove('active'));
+
+            // Update view content
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.getElementById(viewName).classList.add('active');
+
+            // Update active nav item
+            if (viewName === 'generate' || viewName === 'generated') {
+                document.getElementById('nav-generate').classList.add('active');
+                if (viewName === 'generate') {
+                    document.querySelector('.submenu-item[onclick*="generate"]').classList.add('active');
+                } else {
+                    document.querySelector('.submenu-item[onclick*="generated"]').classList.add('active');
+                }
+            } else if (viewName === 'decode') {
+                document.getElementById('nav-decode').classList.add('active');
+            }
+
+            // Update URL using History API for clean URLs
+            const path = (viewName === 'generate' || viewName === 'generated') ? '/generate' : '/decode';
+            if (window.location.pathname !== path) {
+                window.history.pushState({ view: viewName }, '', path);
+            }
+        }
+
+        function clearForm() {
+            if (confirm('Are you sure you want to clear all fields?')) {
+                document.querySelectorAll('input, textarea, select').forEach(el => {
+                    if (el.type === 'checkbox') {
+                        el.checked = ['kuDigitalSignature', 'kuKeyEncipherment', 'ekuServerAuth'].includes(el.id);
+                    } else if (el.tagName === 'SELECT') {
+                        el.selectedIndex = el.id === 'keySize' ? 2 : 0;
+                    } else {
+                        el.value = '';
+                    }
+                });
+            }
+        }
+
+        async function generateCSR() {
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+
+            try {
+                // Validate required fields
+                const commonName = document.getElementById('commonName').value.trim();
+                const organization = document.getElementById('organization').value.trim();
+                const locality = document.getElementById('locality').value.trim();
+                const state = document.getElementById('state').value.trim();
+                const country = document.getElementById('country').value.trim().toUpperCase();
+
+                if (!commonName || !organization || !locality || !state || !country) {
+                    alert('Please fill in all required fields (marked with *)');
+                    return;
+                }
+
+                if (country.length !== 2) {
+                    alert('Country code must be exactly 2 letters (e.g., US, GB, CA)');
+                    return;
+                }
+
+                // Show loading state
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner"></span> Generating...';
+
+                // Get form values
+                const keySize = parseInt(document.getElementById('keySize').value);
+                const organizationalUnit = document.getElementById('organizationalUnit').value.trim();
+                const email = document.getElementById('email').value.trim();
+                const san = document.getElementById('san').value.trim();
+
+                // Generate key pair (this will take a few seconds for 4096-bit)
+                console.log('Generating RSA key pair...');
+                const keys = await new Promise((resolve, reject) => {
+                    forge.pki.rsa.generateKeyPair({ bits: keySize, workers: 2 }, (err, keypair) => {
+                        if (err) reject(err);
+                        else resolve(keypair);
+                    });
+                });
+
+                console.log('Creating CSR...');
+                const csr = forge.pki.createCertificationRequest();
+                csr.publicKey = keys.publicKey;
+
+                // Set subject fields
+                const subjectAttrs = [
+                    { name: 'commonName', value: commonName },
+                    { name: 'organizationName', value: organization },
+                    { name: 'localityName', value: locality },
+                    { name: 'stateOrProvinceName', value: state },
+                    { name: 'countryName', value: country }
+                ];
+
+                if (organizationalUnit) {
+                    subjectAttrs.push({ name: 'organizationalUnitName', value: organizationalUnit });
+                }
+
+                if (email) {
+                    subjectAttrs.push({ name: 'emailAddress', value: email });
+                }
+
+                csr.setSubject(subjectAttrs);
+
+                // Add Subject Alternative Names
+                const altNames = [];
+                if (san) {
+                    const domains = san.split('\n').map(d => d.trim()).filter(d => d.length > 0);
+                    domains.forEach(domain => {
+                        altNames.push({ type: 2, value: domain }); // type 2 = dNSName
+                    });
+                } else {
+                    // At least include the common name
+                    altNames.push({ type: 2, value: commonName });
+                }
+
+                // Add extensions
+                const extensions = [];
+
+                // Subject Alternative Names
+                if (altNames.length > 0) {
+                    extensions.push({
+                        name: 'subjectAltName',
+                        altNames: altNames
+                    });
+                }
+
+                // Key Usage
+                const keyUsage = {
+                    name: 'keyUsage',
+                    digitalSignature: document.getElementById('kuDigitalSignature').checked,
+                    keyEncipherment: document.getElementById('kuKeyEncipherment').checked,
+                    nonRepudiation: document.getElementById('kuNonRepudiation').checked,
+                    dataEncipherment: document.getElementById('kuDataEncipherment').checked
+                };
+                extensions.push(keyUsage);
+
+                // Extended Key Usage
+                const extKeyUsage = [];
+                if (document.getElementById('ekuServerAuth').checked) {
+                    extKeyUsage.push({ name: 'serverAuth' });
+                }
+                if (document.getElementById('ekuClientAuth').checked) {
+                    extKeyUsage.push({ name: 'clientAuth' });
+                }
+                if (document.getElementById('ekuCodeSigning').checked) {
+                    extKeyUsage.push({ name: 'codeSigning' });
+                }
+                if (document.getElementById('ekuEmailProtection').checked) {
+                    extKeyUsage.push({ name: 'emailProtection' });
+                }
+                if (extKeyUsage.length > 0) {
+                    extensions.push({
+                        name: 'extKeyUsage',
+                        ...Object.fromEntries(extKeyUsage.map(e => [e.name, true]))
+                    });
+                }
+
+                csr.setAttributes([{
+                    name: 'extensionRequest',
+                    extensions: extensions
+                }]);
+
+                // Sign the CSR
+                const hashAlgo = document.getElementById('hashAlgorithm').value;
+                const md = forge.md[hashAlgo].create();
+                csr.sign(keys.privateKey, md);
+
+                // Convert to PEM format
+                const csrPem = forge.pki.certificationRequestToPem(csr);
+                const privateKeyPem = forge.pki.privateKeyToPem(keys.privateKey);
+
+                // Prepare SAN list for OpenSSL command
+                const sanList = altNames.map(an => `DNS:${an.value}`).join(',');
+
+                // Display results
+                displayResults(csrPem, privateKeyPem, {
+                    commonName,
+                    organization,
+                    organizationalUnit,
+                    locality,
+                    state,
+                    country,
+                    keySize,
+                    hashAlgo,
+                    sanCount: altNames.length,
+                    sanList
+                });
+
+                // Switch to generated view
+                switchView('generated');
+
+            } catch (error) {
+                console.error('Error generating CSR:', error);
+                alert('Error generating CSR: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        }
+
+        function displayResults(csrPem, privateKeyPem, info) {
+            const resultDiv = document.getElementById('generationResult');
+            resultDiv.innerHTML = `
+                <div class="alert alert-success">
+                    ✓ CSR and private key generated successfully!
+                </div>
+
+                <details style="margin-bottom: 24px;">
+                    <summary style="cursor: pointer; padding: 12px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px; font-weight: 600; color: var(--color-fg-default);">
+                        📋 OpenSSL Commands (Alternative Method)
+                    </summary>
+                    <div style="margin-top: 12px; padding: 16px; background: var(--color-canvas-default); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                        <p style="margin-bottom: 12px; color: var(--color-fg-muted);">If you prefer to generate your CSR using OpenSSL directly, here are the equivalent commands based on your form values:</p>
+
+                        <div style="margin-bottom: 16px;">
+                            <strong style="display: block; margin-bottom: 8px;">Generate private key and CSR in one command:</strong>
+                            <code style="display: block; padding: 12px; background: var(--color-canvas-inset); border: 1px solid var(--color-border-default); border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; overflow-x: auto; white-space: pre-wrap;">openssl req -new -newkey rsa:${info.keySize} -nodes -keyout ${info.commonName}.key -out ${info.commonName}.csr -${info.hashAlgo} \\
+  -subj "/C=${info.country}/ST=${info.state}/L=${info.locality}/O=${info.organization}${info.organizationalUnit ? '/OU=' + info.organizationalUnit : ''}/CN=${info.commonName}"${info.sanList ? ' \\\\\n  -addext "subjectAltName=' + info.sanList + '"' : ''}</code>
+                        </div>
+
+                        <div style="margin-bottom: 16px;">
+                            <strong style="display: block; margin-bottom: 8px;">Or generate them separately:</strong>
+                            <code style="display: block; padding: 12px; background: var(--color-canvas-inset); border: 1px solid var(--color-border-default); border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; overflow-x: auto; margin-bottom: 8px;">openssl genrsa -out ${info.commonName}.key ${info.keySize}</code>
+                            <code style="display: block; padding: 12px; background: var(--color-canvas-inset); border: 1px solid var(--color-border-default); border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; overflow-x: auto; white-space: pre-wrap;">openssl req -new -key ${info.commonName}.key -out ${info.commonName}.csr -${info.hashAlgo} \\
+  -subj "/C=${info.country}/ST=${info.state}/L=${info.locality}/O=${info.organization}${info.organizationalUnit ? '/OU=' + info.organizationalUnit : ''}/CN=${info.commonName}"${info.sanList ? ' \\\\\n  -addext "subjectAltName=' + info.sanList + '"' : ''}</code>
+                        </div>
+
+                        <div>
+                            <strong style="display: block; margin-bottom: 8px;">Verify your CSR:</strong>
+                            <code style="display: block; padding: 12px; background: var(--color-canvas-inset); border: 1px solid var(--color-border-default); border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; overflow-x: auto;">openssl req -text -noout -verify -in ${info.commonName}.csr</code>
+                        </div>
+                    </div>
+                </details>
+
+                <div class="result-box">
+                    <h3>Certificate Signing Request (CSR)</h3>
+                    <textarea readonly id="csrOutput">${csrPem}</textarea>
+                    <div class="button-group" style="margin-top: 12px;">
+                        <button class="btn btn-primary" onclick="downloadFile('${info.commonName}.csr', document.getElementById('csrOutput').value)">
+                            💾 Download CSR
+                        </button>
+                        <button class="btn btn-secondary" onclick="copyToClipboard('csrOutput')">
+                            📋 Copy CSR
+                        </button>
+                    </div>
+                </div>
+
+                <div class="result-box">
+                    <h3>Private Key (Keep Secure!)</h3>
+                    <textarea readonly id="keyOutput">${privateKeyPem}</textarea>
+                    <div class="button-group" style="margin-top: 12px;">
+                        <button class="btn btn-primary" onclick="downloadFile('${info.commonName}.key', document.getElementById('keyOutput').value)">
+                            💾 Download Private Key
+                        </button>
+                        <button class="btn btn-secondary" onclick="copyToClipboard('keyOutput')">
+                            📋 Copy Private Key
+                        </button>
+                    </div>
+                </div>
+
+                <div class="alert alert-info">
+                    <div>
+                        <strong>Next Steps:</strong><br>
+                        1. Submit the CSR to your Certificate Authority (CA)<br>
+                        2. Keep the private key secure and never share it<br>
+                        3. Once you receive the signed certificate, install it with the private key<br><br>
+                        <strong>Generated Details:</strong><br>
+                        • Domain: ${info.commonName}<br>
+                        • Organization: ${info.organization}<br>
+                        • Key Size: ${info.keySize} bits<br>
+                        • Signature: ${info.hashAlgo.toUpperCase()}<br>
+                        • SANs: ${info.sanCount} domain(s)
+                    </div>
+                </div>
+            `;
+        }
+
+        function downloadFile(filename, content) {
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        }
+
+        function copyToClipboard(elementId) {
+            const element = document.getElementById(elementId);
+            element.select();
+            document.execCommand('copy');
+            alert('Copied to clipboard!');
+        }
+
+        function clearDecoder() {
+            document.getElementById('csrInput').value = '';
+            document.getElementById('csrFile').value = '';
+            document.getElementById('decodeResult').innerHTML = '';
+        }
+
+        function handleCSRFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e.target.result;
+                document.getElementById('csrInput').value = content;
+
+                // Auto-decode after file is loaded
+                decodeCSR();
+
+                // Reset file input so the same file can be selected again
+                event.target.value = '';
+            };
+            reader.onerror = function(e) {
+                alert('Error reading file: ' + e.target.error);
+                // Reset file input on error too
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function decodeCSR() {
+            const csrPem = document.getElementById('csrInput').value.trim();
+            const resultDiv = document.getElementById('decodeResult');
+
+            if (!csrPem) {
+                resultDiv.innerHTML = '<div class="alert alert-danger">⚠️ Please paste a CSR to decode.</div>';
+                return;
+            }
+
+            try {
+                // Parse the CSR from PEM format
+                const csr = forge.pki.certificationRequestFromPem(csrPem);
+
+                // Extract subject information
+                const subject = {};
+                csr.subject.attributes.forEach(attr => {
+                    subject[attr.shortName] = attr.value;
+                });
+
+                // Extract public key info
+                const publicKey = csr.publicKey;
+                const keySize = publicKey.n ? publicKey.n.bitLength() : 'Unknown';
+
+                // Extract extensions (SANs, Key Usage, Extended Key Usage)
+                const extensions = {};
+                const attrs = csr.getAttribute({ name: 'extensionRequest' });
+                if (attrs && attrs.extensions) {
+                    attrs.extensions.forEach(ext => {
+                        if (ext.name === 'subjectAltName') {
+                            extensions.san = ext.altNames.map(an => an.value).join(', ');
+                        } else if (ext.name === 'keyUsage') {
+                            const ku = [];
+                            if (ext.digitalSignature) ku.push('Digital Signature');
+                            if (ext.keyEncipherment) ku.push('Key Encipherment');
+                            if (ext.nonRepudiation) ku.push('Non-Repudiation');
+                            if (ext.dataEncipherment) ku.push('Data Encipherment');
+                            if (ext.keyAgreement) ku.push('Key Agreement');
+                            if (ext.keyCertSign) ku.push('Certificate Signing');
+                            if (ext.cRLSign) ku.push('CRL Signing');
+                            extensions.keyUsage = ku.join(', ');
+                        } else if (ext.name === 'extKeyUsage') {
+                            const eku = [];
+                            if (ext.serverAuth) eku.push('Server Authentication');
+                            if (ext.clientAuth) eku.push('Client Authentication');
+                            if (ext.codeSigning) eku.push('Code Signing');
+                            if (ext.emailProtection) eku.push('Email Protection');
+                            extensions.extKeyUsage = eku.join(', ');
+                        }
+                    });
+                }
+
+                // Verify signature
+                let signatureStatus = 'Unknown';
+                try {
+                    const verified = csr.verify();
+                    signatureStatus = verified ? 'Valid ✓' : 'Invalid ✗';
+                } catch (e) {
+                    signatureStatus = 'Verification Failed';
+                }
+
+                // Display results
+                resultDiv.innerHTML = `
+                    <div class="form-section">
+                        <div class="section-header">CSR Details</div>
+
+                        <div class="info-grid" style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                            <div style="font-weight: 600;">Common Name (CN):</div>
+                            <div>${subject.CN || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">Organization (O):</div>
+                            <div>${subject.O || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">Organizational Unit (OU):</div>
+                            <div>${subject.OU || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">City/Locality (L):</div>
+                            <div>${subject.L || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">State/Province (ST):</div>
+                            <div>${subject.ST || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">Country (C):</div>
+                            <div>${subject.C || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">Email Address:</div>
+                            <div>${subject.emailAddress || 'Not specified'}</div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header">Key Information</div>
+
+                        <div class="info-grid" style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                            <div style="font-weight: 600;">Algorithm:</div>
+                            <div>RSA</div>
+
+                            <div style="font-weight: 600;">Key Size:</div>
+                            <div>${keySize} bits</div>
+
+                            <div style="font-weight: 600;">Signature Status:</div>
+                            <div style="color: ${signatureStatus.includes('Valid') ? 'var(--color-success)' : 'var(--color-danger)'};">${signatureStatus}</div>
+                        </div>
+                    </div>
+
+                    ${extensions.san ? `
+                    <div class="form-section">
+                        <div class="section-header">Subject Alternative Names</div>
+                        <div style="padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                            ${extensions.san}
+                        </div>
+                    </div>
+                    ` : ''}
+
+                    ${extensions.keyUsage ? `
+                    <div class="form-section">
+                        <div class="section-header">Key Usage</div>
+                        <div style="padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                            ${extensions.keyUsage}
+                        </div>
+                    </div>
+                    ` : ''}
+
+                    ${extensions.extKeyUsage ? `
+                    <div class="form-section">
+                        <div class="section-header">Extended Key Usage</div>
+                        <div style="padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                            ${extensions.extKeyUsage}
+                        </div>
+                    </div>
+                    ` : ''}
+                `;
+
+            } catch (error) {
+                console.error('Error decoding CSR:', error);
+                resultDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        ⚠️ <strong>Error decoding CSR:</strong><br>
+                        ${error.message}<br><br>
+                        Please ensure you've pasted a valid PEM-encoded CSR including the BEGIN and END markers.
+                    </div>
+                `;
+            }
+        }
+
+        // Auto-populate SAN field when common name changes
+        document.getElementById('commonName').addEventListener('input', function() {
+            const cn = this.value.trim();
+            const sanField = document.getElementById('san');
+
+            if (!cn) {
+                // If common name is cleared, clear SAN field too
+                sanField.value = '';
+                return;
+            }
+
+            // Get current SAN entries
+            const sanLines = sanField.value.split('\n').map(line => line.trim()).filter(line => line);
+
+            // Check if first line is different from current CN
+            if (sanLines.length === 0 || sanLines[0] !== cn) {
+                // Remove old CN if it exists at the start
+                if (sanLines.length > 0) {
+                    sanLines[0] = cn;
+                } else {
+                    sanLines.unshift(cn);
+                }
+                sanField.value = sanLines.join('\n');
+            }
+        });
+
+        // URL routing - load view based on pathname
+        function loadViewFromURL() {
+            const path = window.location.pathname;
+            if (path === '/decode' || path.endsWith('/decode')) {
+                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                document.querySelectorAll('.submenu-item').forEach(item => item.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+                document.getElementById('decode').classList.add('active');
+                document.getElementById('nav-decode').classList.add('active');
+            } else {
+                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                document.querySelectorAll('.submenu-item').forEach(item => item.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+                document.getElementById('generate').classList.add('active');
+                document.getElementById('nav-generate').classList.add('active');
+                document.querySelector('.submenu-item[onclick*="generate"]').classList.add('active');
+            }
+        }
+
+        // Handle browser back/forward buttons
+        window.addEventListener('popstate', function(event) {
+            loadViewFromURL();
+        });
+
+        // Clear placeholder text on focus, restore on blur if empty
+        document.addEventListener('DOMContentLoaded', function() {
+            // Load initial view from URL
+            loadViewFromURL();
+
+            const inputs = document.querySelectorAll('input[type="text"], input[type="email"], textarea');
+
+            inputs.forEach(input => {
+                const originalPlaceholder = input.placeholder;
+
+                input.addEventListener('focus', function() {
+                    this.placeholder = '';
+                });
+
+                input.addEventListener('blur', function() {
+                    if (!this.value) {
+                        this.placeholder = originalPlaceholder;
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

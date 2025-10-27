@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mcg-cert-utils - Professional Certificate Signing Request Tool</title>
+    <meta name="description" content="Generate SSL/TLS Certificate Signing Requests (CSR) securely in your browser. Client-side encryption, no data sent to servers.">
+
+    <!-- Forge.js for cryptographic operations -->
+    <script src="https://cdn.jsdelivr.net/npm/node-forge@1.3.1/dist/forge.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --color-primary: #0969da;
+            --color-primary-hover: #0860ca;
+            --color-success: #1a7f37;
+            --color-danger: #cf222e;
+            --color-accent: #8250df;
+            --color-fg-default: #1f2328;
+            --color-fg-muted: #636c76;
+            --color-fg-subtle: #6e7781;
+            --color-canvas-default: #ffffff;
+            --color-canvas-subtle: #f6f8fa;
+            --color-canvas-inset: #f6f8fa;
+            --color-border-default: #d0d7de;
+            --color-border-muted: #d8dee4;
+            --color-btn-bg: #f6f8fa;
+            --color-btn-border: rgba(31,35,40,0.15);
+            --color-btn-shadow: 0 1px 0 rgba(31,35,40,0.04);
+            --color-btn-hover-bg: #f3f4f6;
+            --color-btn-hover-border: rgba(31,35,40,0.15);
+            --shadow-small: 0 1px 0 rgba(31,35,40,0.04);
+            --shadow-medium: 0 3px 6px rgba(140,149,159,0.15);
+            --shadow-large: 0 8px 24px rgba(140,149,159,0.2);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+            background: var(--color-canvas-subtle);
+            min-height: 100vh;
+            padding: 24px;
+            color: var(--color-fg-default);
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1012px;
+            margin: 0 auto;
+            background: var(--color-canvas-default);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--color-border-default);
+            background: var(--color-canvas-default);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-left h1 {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--color-fg-default);
+        }
+
+        .header-left h1 a {
+            color: var(--color-fg-default);
+            text-decoration: none;
+        }
+
+        .header-left h1 a:hover {
+            color: var(--color-primary);
+        }
+
+        .header-nav {
+            display: flex;
+            gap: 24px;
+            align-items: center;
+        }
+
+        .nav-item {
+            position: relative;
+            cursor: pointer;
+            padding: 8px 12px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--color-fg-default);
+            border-radius: 6px;
+            transition: background-color 0.15s ease;
+        }
+
+        .nav-item:hover {
+            background-color: var(--color-canvas-subtle);
+        }
+
+        .nav-item.active {
+            background-color: var(--color-canvas-subtle);
+        }
+
+        .subheader {
+            padding: 12px 24px;
+            background: var(--color-canvas-subtle);
+            border-bottom: 1px solid var(--color-border-default);
+            display: none;
+        }
+
+        .subheader.active {
+            display: block;
+        }
+
+        .subheader-nav {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .subheader-item {
+            cursor: pointer;
+            padding: 6px 12px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--color-primary);
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .subheader-item:hover {
+            background-color: var(--color-canvas-default);
+            color: var(--color-primary-hover);
+        }
+
+        .subheader-item.active {
+            background-color: var(--color-canvas-default);
+            color: var(--color-primary);
+            font-weight: 600;
+        }
+
+        .tab-content {
+            display: none;
+            padding: 24px;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-section {
+            margin-bottom: 24px;
+        }
+
+        .section-header {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--color-fg-default);
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--color-border-default);
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            font-size: 14px;
+            color: var(--color-fg-default);
+        }
+
+        .form-group label .required {
+            color: var(--color-danger);
+            margin-left: 2px;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 5px 12px;
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+            color: var(--color-fg-default);
+            background-color: var(--color-canvas-default);
+            box-shadow: var(--shadow-small);
+            transition: all 0.15s ease;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 3px rgba(9,105,218,0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
+            font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+            line-height: 1.5;
+        }
+
+        .form-group input[type="file"] {
+            padding: 8px 12px;
+            cursor: pointer;
+            background-color: var(--color-canvas-subtle);
+        }
+
+        .form-group input[type="file"]::file-selector-button {
+            padding: 5px 16px;
+            margin-right: 12px;
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            background-color: var(--color-btn-bg);
+            color: var(--color-fg-default);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .form-group input[type="file"]::file-selector-button:hover {
+            background-color: var(--color-btn-hover-bg);
+            border-color: var(--color-border-muted);
+        }
+
+        .form-group .hint {
+            font-size: 12px;
+            color: var(--color-fg-muted);
+            margin-top: 4px;
+        }
+
+        .form-group .error {
+            font-size: 12px;
+            color: var(--color-danger);
+            margin-top: 4px;
+            display: none;
+        }
+
+        .form-group input.invalid,
+        .form-group textarea.invalid {
+            border-color: var(--color-danger);
+        }
+
+        .form-group input.valid,
+        .form-group textarea.valid {
+            border-color: var(--color-success);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            accent-color: var(--color-primary);
+        }
+
+        .checkbox-item label {
+            margin: 0;
+            cursor: pointer;
+            font-weight: 400;
+            font-size: 14px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--color-canvas-default);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            padding: 12px 16px;
+            box-shadow: var(--shadow-large);
+            display: none;
+            align-items: center;
+            gap: 8px;
+            z-index: 10000;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .toast.show {
+            display: flex;
+        }
+
+        .toast.success {
+            border-left: 3px solid var(--color-success);
+        }
+
+        .toast.error {
+            border-left: 3px solid var(--color-danger);
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            line-height: 20px;
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+            border: 1px solid;
+            border-radius: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .btn-primary {
+            color: #ffffff;
+            background-color: #2da44e;
+            border-color: rgba(31,35,40,0.15);
+            box-shadow: 0 1px 0 rgba(31,35,40,0.1), inset 0 1px 0 rgba(255,255,255,0.03);
+        }
+
+        .btn-primary:hover {
+            background-color: #2c974b;
+            border-color: rgba(31,35,40,0.15);
+        }
+
+        .btn-secondary {
+            color: var(--color-fg-default);
+            background-color: var(--color-btn-bg);
+            border-color: var(--color-btn-border);
+            box-shadow: var(--color-btn-shadow);
+        }
+
+        .btn-secondary:hover {
+            background-color: var(--color-btn-hover-bg);
+            border-color: var(--color-btn-hover-border);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .alert {
+            padding: 16px;
+            margin-bottom: 16px;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .alert-success {
+            color: var(--color-success);
+            background-color: #dafbe1;
+            border-color: rgba(26,127,55,0.18);
+        }
+
+        .alert-error {
+            color: var(--color-danger);
+            background-color: #ffebe9;
+            border-color: rgba(207,34,46,0.18);
+        }
+
+        .alert-info {
+            color: #0969da;
+            background-color: #ddf4ff;
+            border-color: rgba(9,105,218,0.18);
+        }
+
+        .result-box {
+            background: var(--color-canvas-subtle);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+
+        .result-box h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--color-fg-default);
+        }
+
+        .result-box textarea {
+            width: 100%;
+            height: 200px;
+            font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+            font-size: 12px;
+            background: var(--color-canvas-default);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            padding: 12px;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .footer {
+            background: var(--color-canvas-subtle);
+            padding: 16px 24px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--color-fg-muted);
+            border-top: 1px solid var(--color-border-default);
+        }
+
+        .footer a {
+            color: var(--color-primary);
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 0;
+            }
+
+            .container {
+                border-radius: 0;
+                border-left: none;
+                border-right: none;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .tab-content {
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-left">
+                <h1><a href="index.html">mcg-cert-utils</a></h1>
+            </div>
+            <div class="header-nav">
+                <div class="nav-item active" id="nav-generate" onclick="switchView('generate')">
+                    ✏️ Generate CSR
+                </div>
+                <div class="nav-item" id="nav-decode" onclick="switchView('decode')">
+                    🔍 Decode CSR
+                </div>
+            </div>
+        </div>
+
+        <div class="subheader" id="subheader-generate">
+            <div class="subheader-nav">
+                <div class="subheader-item active" id="subnav-generated" onclick="switchView('generated')" style="display: none;">
+                    View Generated CSR
+                </div>
+            </div>
+        </div>
+
+        <div id="generate" class="tab-content active">
+            <div class="alert alert-info">
+                ℹ️ All cryptographic operations are performed in your browser. Your private key never leaves your device.
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">Certificate Details</div>
+
+                <div class="form-group">
+                    <label for="commonName">Common Name (Domain) <span class="required">*</span></label>
+                    <input type="text" id="commonName" placeholder="www.example.com" required>
+                    <div class="hint">The fully qualified domain name (FQDN) for your certificate</div>
+                    <div class="error" id="commonName-error">Please enter a valid domain name (e.g., example.com, www.example.com, *.example.com)</div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="organization">Organization <span class="required">*</span></label>
+                        <input type="text" id="organization" placeholder="Example Corp" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="organizationalUnit">Department/OU</label>
+                        <input type="text" id="organizationalUnit" placeholder="IT Department">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="locality">Locality/City <span class="required">*</span></label>
+                        <input type="text" id="locality" placeholder="San Francisco" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="state">State/Province <span class="required">*</span></label>
+                        <input type="text" id="state" placeholder="California" required>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="country">Country Code <span class="required">*</span></label>
+                        <input type="text" id="country" placeholder="US" maxlength="2" required>
+                        <div class="hint">2-letter ISO code (e.g., US, GB, CA)</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Email Address</label>
+                        <input type="email" id="email" placeholder="admin@example.com">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="san">Subject Alternative Names (SAN)</label>
+                    <textarea id="san" placeholder="www.example.com&#10;example.com&#10;*.example.com"></textarea>
+                    <div class="hint">One domain per line. Include your common name and any additional domains/subdomains.</div>
+                    <div class="error" id="san-error"></div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">Template</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="template">Certificate Template</label>
+                        <select id="template" onchange="applyTemplate()">
+                            <option value="">-- Select a template --</option>
+                            <option value="webserver">Web Server (TLS/HTTPS)</option>
+                            <option value="codesigning">Code Signing</option>
+                            <option value="email">Email Protection (S/MIME)</option>
+                            <option value="vpn">VPN (IPsec)</option>
+                        </select>
+                    </div>
+                    <div class="form-group"></div>
+                </div>
+                <div class="hint" style="margin-top: 12px;">Select a template to auto-configure cryptographic settings and key usage options</div>
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">Cryptographic Settings</div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="keyType">Key Type</label>
+                        <select id="keyType" onchange="updateKeyOptions()">
+                            <option value="rsa" selected>RSA</option>
+                            <option value="ecdsa">ECDSA P-256</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="keySize">Key Size</label>
+                        <select id="keySize">
+                            <option value="2048" selected>2048 bits</option>
+                            <option value="3072">3072 bits</option>
+                            <option value="4096">4096 bits</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="hashAlgorithm">Signature Algorithm</label>
+                        <select id="hashAlgorithm">
+                            <option value="sha256" selected>SHA-256 (Recommended)</option>
+                            <option value="sha384">SHA-384</option>
+                            <option value="sha512">SHA-512</option>
+                        </select>
+                    </div>
+                    <div class="form-group"></div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">Key Usage</div>
+                <div class="checkbox-group">
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuDigitalSignature" checked>
+                        <label for="kuDigitalSignature">Digital Signature</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuKeyEncipherment" checked>
+                        <label for="kuKeyEncipherment">Key Encipherment</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuNonRepudiation">
+                        <label for="kuNonRepudiation">Non-Repudiation</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuDataEncipherment">
+                        <label for="kuDataEncipherment">Data Encipherment</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuKeyAgreement">
+                        <label for="kuKeyAgreement">Key Agreement</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuKeyCertSign">
+                        <label for="kuKeyCertSign">Certificate Signing</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuCRLSign">
+                        <label for="kuCRLSign">CRL Signing</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="kuEncipherOnly">
+                        <label for="kuEncipherOnly">Encipher Only</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">Extended Key Usage</div>
+                <div class="checkbox-group">
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuServerAuth" checked>
+                        <label for="ekuServerAuth">Server Authentication</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuClientAuth">
+                        <label for="ekuClientAuth">Client Authentication</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuCodeSigning">
+                        <label for="ekuCodeSigning">Code Signing</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuEmailProtection">
+                        <label for="ekuEmailProtection">Email Protection</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuTimeStamping">
+                        <label for="ekuTimeStamping">Time Stamping</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuOCSPSigning">
+                        <label for="ekuOCSPSigning">OCSP Signing</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuIpsecEndSystem">
+                        <label for="ekuIpsecEndSystem">IPsec End System</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuIpsecTunnel">
+                        <label for="ekuIpsecTunnel">IPsec Tunnel</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="ekuIpsecUser">
+                        <label for="ekuIpsecUser">IPsec User</label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="generateCSR()">
+                    ✏️ Generate CSR
+                </button>
+                <button class="btn btn-secondary" onclick="clearForm()">
+                    Clear Form
+                </button>
+            </div>
+        </div>
+
+        <div id="decode" class="tab-content">
+            <div class="alert alert-info">
+                ℹ️ Upload a CSR file or paste the CSR text below to decode and view its details.
+            </div>
+
+            <div class="form-section">
+                <div class="section-header">CSR Input</div>
+
+                <div class="form-group">
+                    <label for="csrFile">Upload CSR File</label>
+                    <input type="file" id="csrFile" accept=".csr,.pem,.txt" onchange="handleCSRFileUpload(event)" style="margin-bottom: 16px;">
+                    <div class="hint" style="margin-bottom: 24px;">Upload a .csr, .pem, or .txt file containing your CSR</div>
+                </div>
+
+                <div class="form-group">
+                    <label for="csrInput">Or Paste Certificate Signing Request (PEM)</label>
+                    <textarea id="csrInput" rows="12" placeholder="-----BEGIN CERTIFICATE REQUEST-----&#10;MIICvDCCAaQCAQAwdzELMAkGA1UEBhMCVVMxEzARBgNVBAgMCkNhbGlmb3JuaWEx&#10;...&#10;-----END CERTIFICATE REQUEST-----"></textarea>
+                    <div class="hint">Paste the entire CSR including BEGIN and END markers</div>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="decodeCSR()">
+                        🔍 Decode CSR
+                    </button>
+                    <button class="btn btn-secondary" onclick="clearDecoder()">
+                        Clear
+                    </button>
+                </div>
+            </div>
+
+            <div id="decodeResult"></div>
+        </div>
+
+        <div id="generated" class="tab-content">
+            <div id="generationResult"></div>
+        </div>
+
+        <div class="footer">
+            mcg-cert-utils | Generate SSL/TLS Certificate Signing Requests (CSR) securely in your browser | <a href="https://github.com/michaelmcg/mcg-cert-utils" style="color: var(--primary-color);">GitHub</a>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        // Toast notification function
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type}`;
+            toast.classList.add('show');
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        function switchView(viewName) {
+            // Update navigation items
+            document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+            document.querySelectorAll('.subheader-item').forEach(item => item.classList.remove('active'));
+
+            // Update view content
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.getElementById(viewName).classList.add('active');
+
+            // Update active nav item and show/hide subheader
+            if (viewName === 'generate' || viewName === 'generated') {
+                document.getElementById('nav-generate').classList.add('active');
+
+                // Only show subheader if "View Generated CSR" is visible
+                const viewGeneratedLink = document.getElementById('subnav-generated');
+                if (viewGeneratedLink.style.display === 'block') {
+                    document.getElementById('subheader-generate').classList.add('active');
+                } else {
+                    document.getElementById('subheader-generate').classList.remove('active');
+                }
+
+                if (viewName === 'generated') {
+                    document.getElementById('subnav-generated').classList.add('active');
+                } else {
+                    document.getElementById('subnav-generated').classList.remove('active');
+                }
+            } else if (viewName === 'decode') {
+                document.getElementById('nav-decode').classList.add('active');
+                document.getElementById('subheader-generate').classList.remove('active');
+            }
+
+            // Update URL using hash-based routing (works with file:// protocol)
+            const hash = '#' + viewName;
+            if (window.location.hash !== hash) {
+                window.history.pushState({ view: viewName }, '', hash);
+            }
+        }
+
+        function updateKeyOptions() {
+            const keyType = document.getElementById('keyType').value;
+            const keySizeSelect = document.getElementById('keySize');
+
+            if (keyType === 'ecdsa') {
+                // ECDSA only has P-256 (256-bit)
+                keySizeSelect.innerHTML = '<option value="256" selected>P-256 (256 bits)</option>';
+                keySizeSelect.disabled = true;
+            } else {
+                // RSA options
+                keySizeSelect.innerHTML = `
+                    <option value="2048" selected>2048 bits</option>
+                    <option value="3072">3072 bits</option>
+                    <option value="4096">4096 bits</option>
+                `;
+                keySizeSelect.disabled = false;
+            }
+        }
+
+        function applyTemplate() {
+            const template = document.getElementById('template').value;
+
+            if (!template) return;
+
+            // Clear all checkboxes first
+            document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+
+            // Apply template-specific settings
+            switch(template) {
+                case 'webserver':
+                    // Cryptographic settings
+                    document.getElementById('keyType').value = 'rsa';
+                    updateKeyOptions();
+                    document.getElementById('keySize').value = '2048';
+                    document.getElementById('hashAlgorithm').value = 'sha256';
+
+                    // Key Usage
+                    document.getElementById('kuDigitalSignature').checked = true;
+                    document.getElementById('kuKeyEncipherment').checked = true;
+
+                    // Extended Key Usage
+                    document.getElementById('ekuServerAuth').checked = true;
+                    break;
+
+                case 'codesigning':
+                    // Cryptographic settings
+                    document.getElementById('keyType').value = 'rsa';
+                    updateKeyOptions();
+                    document.getElementById('keySize').value = '3072';
+                    document.getElementById('hashAlgorithm').value = 'sha256';
+
+                    // Key Usage
+                    document.getElementById('kuDigitalSignature').checked = true;
+
+                    // Extended Key Usage
+                    document.getElementById('ekuCodeSigning').checked = true;
+                    break;
+
+                case 'email':
+                    // Cryptographic settings
+                    document.getElementById('keyType').value = 'rsa';
+                    updateKeyOptions();
+                    document.getElementById('keySize').value = '2048';
+                    document.getElementById('hashAlgorithm').value = 'sha256';
+
+                    // Key Usage
+                    document.getElementById('kuDigitalSignature').checked = true;
+                    document.getElementById('kuKeyEncipherment').checked = true;
+                    document.getElementById('kuNonRepudiation').checked = true;
+
+                    // Extended Key Usage
+                    document.getElementById('ekuEmailProtection').checked = true;
+                    break;
+
+                case 'vpn':
+                    // Cryptographic settings
+                    document.getElementById('keyType').value = 'rsa';
+                    updateKeyOptions();
+                    document.getElementById('keySize').value = '2048';
+                    document.getElementById('hashAlgorithm').value = 'sha256';
+
+                    // Key Usage
+                    document.getElementById('kuDigitalSignature').checked = true;
+                    document.getElementById('kuKeyEncipherment').checked = true;
+                    document.getElementById('kuKeyAgreement').checked = true;
+
+                    // Extended Key Usage
+                    document.getElementById('ekuIpsecEndSystem').checked = true;
+                    document.getElementById('ekuIpsecTunnel').checked = true;
+                    document.getElementById('ekuIpsecUser').checked = true;
+                    break;
+            }
+
+            // Show a toast notification
+            showToast('Template applied: ' + document.getElementById('template').selectedOptions[0].text, 'success');
+        }
+
+        function clearForm() {
+            if (confirm('Are you sure you want to clear all fields?')) {
+                document.querySelectorAll('input, textarea, select').forEach(el => {
+                    if (el.type === 'checkbox') {
+                        el.checked = ['kuDigitalSignature', 'kuKeyEncipherment', 'ekuServerAuth'].includes(el.id);
+                    } else if (el.tagName === 'SELECT') {
+                        if (el.id === 'keyType') {
+                            el.selectedIndex = 0;
+                            updateKeyOptions();
+                        } else {
+                            el.selectedIndex = 0;
+                        }
+                    } else {
+                        el.value = '';
+                    }
+                });
+            }
+        }
+
+        async function generateCSR() {
+            const btn = event.target;
+            const originalText = btn.innerHTML;
+
+            try {
+                // Validate required fields
+                const commonName = document.getElementById('commonName').value.trim();
+                const organization = document.getElementById('organization').value.trim();
+                const locality = document.getElementById('locality').value.trim();
+                const state = document.getElementById('state').value.trim();
+                const country = document.getElementById('country').value.trim().toUpperCase();
+
+                if (!commonName || !organization || !locality || !state || !country) {
+                    alert('Please fill in all required fields (marked with *)');
+                    return;
+                }
+
+                if (country.length !== 2) {
+                    alert('Country code must be exactly 2 letters (e.g., US, GB, CA)');
+                    return;
+                }
+
+                // Final validation check - domain format
+                if (!domainRegex.test(commonName)) {
+                    alert('Please enter a valid domain name (e.g., example.com, www.example.com, *.example.com)');
+                    return;
+                }
+
+                // Get form values
+                const keyType = document.getElementById('keyType').value;
+                const keySize = parseInt(document.getElementById('keySize').value);
+                const organizationalUnit = document.getElementById('organizationalUnit').value.trim();
+                const email = document.getElementById('email').value.trim();
+                const san = document.getElementById('san').value.trim();
+
+                // Final validation check - SAN domains if provided
+                if (san) {
+                    const domains = san.split('\n').map(d => d.trim()).filter(d => d.length > 0);
+                    for (const domain of domains) {
+                        if (!domainRegex.test(domain)) {
+                            alert(`Invalid domain in Subject Alternative Names: "${domain}"\n\nPlease use valid domain names (e.g., example.com, www.example.com, *.example.com)`);
+                            return;
+                        }
+                    }
+                }
+
+                // Show loading state
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner"></span> Generating...';
+
+                // Generate key pair based on selected type
+                let keys;
+                let csrPem, privateKeyPem;
+                let sanList, hashAlgo;
+
+                if (keyType === 'ecdsa') {
+                    console.log('Generating ECDSA P-256 key pair...');
+
+                    // Generate ECDSA P-256 key pair using Web Crypto API
+                    const ecKeyPair = await window.crypto.subtle.generateKey(
+                        {
+                            name: "ECDSA",
+                            namedCurve: "P-256"
+                        },
+                        true,
+                        ["sign", "verify"]
+                    );
+
+                    // Export private key
+                    const privateKeyBuffer = await window.crypto.subtle.exportKey("pkcs8", ecKeyPair.privateKey);
+                    const privateKeyBase64 = forge.util.encode64(forge.util.createBuffer(privateKeyBuffer).getBytes());
+                    privateKeyPem = `-----BEGIN PRIVATE KEY-----\n${privateKeyBase64.match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----`;
+
+                    // Export public key in SPKI format
+                    const publicKeyBuffer = await window.crypto.subtle.exportKey("spki", ecKeyPair.publicKey);
+
+                    console.log('Creating ECDSA CSR...');
+
+                    // Build subject DN
+                    const subjectDN = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, []);
+
+                    const addDNComponent = (oid, value) => {
+                        subjectDN.value.push(forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SET, true, [
+                            forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+                                forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OID, false,
+                                    forge.asn1.oidToDer(oid).getBytes()),
+                                forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.UTF8, false, value)
+                            ])
+                        ]));
+                    };
+
+                    addDNComponent('2.5.4.6', country); // C
+                    addDNComponent('2.5.4.8', state); // ST
+                    addDNComponent('2.5.4.7', locality); // L
+                    addDNComponent('2.5.4.10', organization); // O
+                    if (organizationalUnit) {
+                        addDNComponent('2.5.4.11', organizationalUnit); // OU
+                    }
+                    addDNComponent('2.5.4.3', commonName); // CN
+                    if (email) {
+                        addDNComponent('1.2.840.113549.1.9.1', email); // emailAddress
+                    }
+
+                    // Parse SPKI to get public key
+                    const spkiAsn1 = forge.asn1.fromDer(forge.util.createBuffer(publicKeyBuffer));
+
+                    // Build Subject Alternative Names extension
+                    const altNames = [];
+                    if (san) {
+                        const domains = san.split('\n').map(d => d.trim()).filter(d => d.length > 0);
+                        domains.forEach(domain => {
+                            altNames.push(forge.asn1.create(forge.asn1.Class.CONTEXT_SPECIFIC, 2, false, domain));
+                        });
+                    } else {
+                        altNames.push(forge.asn1.create(forge.asn1.Class.CONTEXT_SPECIFIC, 2, false, commonName));
+                    }
+
+                    const sanExtension = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+                        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OID, false,
+                            forge.asn1.oidToDer('2.5.29.17').getBytes()),
+                        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OCTETSTRING, false,
+                            forge.asn1.toDer(forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, altNames)).getBytes())
+                    ]);
+
+                    // Build Key Usage extension
+                    const kuBits = [];
+                    if (document.getElementById('kuDigitalSignature').checked) kuBits.push(1); else kuBits.push(0);
+                    if (document.getElementById('kuNonRepudiation').checked) kuBits.push(1); else kuBits.push(0);
+                    if (document.getElementById('kuKeyEncipherment').checked) kuBits.push(1); else kuBits.push(0);
+                    if (document.getElementById('kuDataEncipherment').checked) kuBits.push(1); else kuBits.push(0);
+                    if (document.getElementById('kuKeyAgreement').checked) kuBits.push(1); else kuBits.push(0);
+                    if (document.getElementById('kuKeyCertSign').checked) kuBits.push(1); else kuBits.push(0);
+                    if (document.getElementById('kuCRLSign').checked) kuBits.push(1); else kuBits.push(0);
+                    if (document.getElementById('kuEncipherOnly').checked) kuBits.push(1); else kuBits.push(0);
+
+                    // Convert bit array to byte value
+                    const kuByte = parseInt(kuBits.join(''), 2);
+
+                    const kuExtension = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+                        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OID, false,
+                            forge.asn1.oidToDer('2.5.29.15').getBytes()),
+                        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OCTETSTRING, false,
+                            forge.asn1.toDer(forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.BITSTRING, false,
+                                String.fromCharCode(0x00) + String.fromCharCode(kuByte))).getBytes())
+                    ]);
+
+                    // Build Extended Key Usage if needed
+                    const ekuOids = [];
+                    if (document.getElementById('ekuServerAuth').checked) ekuOids.push('1.3.6.1.5.5.7.3.1');
+                    if (document.getElementById('ekuClientAuth').checked) ekuOids.push('1.3.6.1.5.5.7.3.2');
+                    if (document.getElementById('ekuCodeSigning').checked) ekuOids.push('1.3.6.1.5.5.7.3.3');
+                    if (document.getElementById('ekuEmailProtection').checked) ekuOids.push('1.3.6.1.5.5.7.3.4');
+                    if (document.getElementById('ekuTimeStamping').checked) ekuOids.push('1.3.6.1.5.5.7.3.8');
+                    if (document.getElementById('ekuOCSPSigning').checked) ekuOids.push('1.3.6.1.5.5.7.3.9');
+                    if (document.getElementById('ekuIpsecEndSystem').checked) ekuOids.push('1.3.6.1.5.5.7.3.5');
+                    if (document.getElementById('ekuIpsecTunnel').checked) ekuOids.push('1.3.6.1.5.5.7.3.6');
+                    if (document.getElementById('ekuIpsecUser').checked) ekuOids.push('1.3.6.1.5.5.7.3.7');
+
+                    const extensions = [sanExtension, kuExtension];
+
+                    if (ekuOids.length > 0) {
+                        const ekuSeq = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true,
+                            ekuOids.map(oid => forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OID, false,
+                                forge.asn1.oidToDer(oid).getBytes())));
+
+                        const ekuExtension = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+                            forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OID, false,
+                                forge.asn1.oidToDer('2.5.29.37').getBytes()),
+                            forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OCTETSTRING, false,
+                                forge.asn1.toDer(ekuSeq).getBytes())
+                        ]);
+                        extensions.push(ekuExtension);
+                    }
+
+                    // Build attributes with extensions
+                    const attributes = forge.asn1.create(forge.asn1.Class.CONTEXT_SPECIFIC, 0, true, [
+                        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+                            forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OID, false,
+                                forge.asn1.oidToDer('1.2.840.113549.1.9.14').getBytes()), // extensionRequest
+                            forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SET, true, [
+                                forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, extensions)
+                            ])
+                        ])
+                    ]);
+
+                    // Build CertificationRequestInfo
+                    const certificationRequestInfo = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+                        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.INTEGER, false,
+                            forge.util.createBuffer(String.fromCharCode(0x00)).getBytes()), // version
+                        subjectDN,
+                        spkiAsn1,
+                        attributes
+                    ]);
+
+                    // Sign the certification request info
+                    hashAlgo = document.getElementById('hashAlgorithm').value;
+                    const tbsBytes = forge.asn1.toDer(certificationRequestInfo).getBytes();
+
+                    // Convert bytes string to Uint8Array for Web Crypto API
+                    const tbsArray = new Uint8Array(tbsBytes.length);
+                    for (let i = 0; i < tbsBytes.length; i++) {
+                        tbsArray[i] = tbsBytes.charCodeAt(i);
+                    }
+
+                    const signature = await window.crypto.subtle.sign(
+                        {
+                            name: "ECDSA",
+                            hash: { name: hashAlgo.toUpperCase().replace('SHA', 'SHA-') }
+                        },
+                        ecKeyPair.privateKey,
+                        tbsArray.buffer
+                    );
+
+                    // Convert signature to DER format (ECDSA signatures from WebCrypto are in IEEE P1363 format, need to convert to DER)
+                    const signatureBytes = new Uint8Array(signature);
+                    const r = signatureBytes.slice(0, 32);
+                    const s = signatureBytes.slice(32, 64);
+
+                    // Remove leading zeros
+                    const trimLeadingZeros = (arr) => {
+                        let start = 0;
+                        while (start < arr.length && arr[start] === 0) start++;
+                        if (start === arr.length) return new Uint8Array([0]);
+                        // Add leading zero if high bit is set (to keep positive)
+                        if (arr[start] & 0x80) {
+                            const result = new Uint8Array(arr.length - start + 1);
+                            result[0] = 0;
+                            result.set(arr.slice(start), 1);
+                            return result;
+                        }
+                        return arr.slice(start);
+                    };
+
+                    const rTrimmed = trimLeadingZeros(r);
+                    const sTrimmed = trimLeadingZeros(s);
+
+                    const derSignature = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+                        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.INTEGER, false,
+                            forge.util.createBuffer(rTrimmed).getBytes()),
+                        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.INTEGER, false,
+                            forge.util.createBuffer(sTrimmed).getBytes())
+                    ]);
+
+                    // Build signature algorithm identifier (ECDSA with SHA-256/384/512)
+                    const sigAlgOid = hashAlgo === 'sha256' ? '1.2.840.10045.4.3.2' :
+                                      hashAlgo === 'sha384' ? '1.2.840.10045.4.3.3' :
+                                      '1.2.840.10045.4.3.4';
+
+                    const signatureAlgorithm = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+                        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.OID, false,
+                            forge.asn1.oidToDer(sigAlgOid).getBytes())
+                    ]);
+
+                    // Build complete CSR
+                    const csrAsn1 = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SEQUENCE, true, [
+                        certificationRequestInfo,
+                        signatureAlgorithm,
+                        forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.BITSTRING, false,
+                            String.fromCharCode(0x00) + forge.asn1.toDer(derSignature).getBytes())
+                    ]);
+
+                    // Convert to PEM
+                    const derBytes = forge.asn1.toDer(csrAsn1).getBytes();
+                    const base64 = forge.util.encode64(derBytes);
+                    csrPem = `-----BEGIN CERTIFICATE REQUEST-----\n${base64.match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE REQUEST-----`;
+
+                    // Store sanList for later use
+                    if (san) {
+                        const domains = san.split('\n').map(d => d.trim()).filter(d => d.length > 0);
+                        sanList = domains.map(d => `DNS:${d}`).join(',');
+                    } else {
+                        sanList = `DNS:${commonName}`;
+                    }
+
+                } else {
+                    // RSA path starts here
+                    console.log('Generating RSA key pair...');
+                    keys = await new Promise((resolve, reject) => {
+                        forge.pki.rsa.generateKeyPair({ bits: keySize, workers: 2 }, (err, keypair) => {
+                            if (err) reject(err);
+                            else resolve(keypair);
+                        });
+                    });
+
+                    console.log('Creating CSR...');
+                    const csr = forge.pki.createCertificationRequest();
+                    csr.publicKey = keys.publicKey;
+
+                    const subjectAttrs = [
+                        { name: 'commonName', value: commonName },
+                        { name: 'organizationName', value: organization },
+                        { name: 'localityName', value: locality },
+                        { name: 'stateOrProvinceName', value: state },
+                        { name: 'countryName', value: country }
+                    ];
+
+                    if (organizationalUnit) {
+                        subjectAttrs.push({ name: 'organizationalUnitName', value: organizationalUnit });
+                    }
+
+                    if (email) {
+                        subjectAttrs.push({ name: 'emailAddress', value: email });
+                    }
+
+                    csr.setSubject(subjectAttrs);
+
+                    // Add Subject Alternative Names
+                    const altNames = [];
+                    if (san) {
+                        const domains = san.split('\n').map(d => d.trim()).filter(d => d.length > 0);
+                        domains.forEach(domain => {
+                            altNames.push({ type: 2, value: domain });
+                        });
+                    } else {
+                        altNames.push({ type: 2, value: commonName });
+                    }
+
+                    // Add extensions
+                    const extensions = [];
+
+                    if (altNames.length > 0) {
+                        extensions.push({
+                            name: 'subjectAltName',
+                            altNames: altNames
+                        });
+                    }
+
+                    // Key Usage
+                    const keyUsage = {
+                        name: 'keyUsage',
+                        digitalSignature: document.getElementById('kuDigitalSignature').checked,
+                        keyEncipherment: document.getElementById('kuKeyEncipherment').checked,
+                        nonRepudiation: document.getElementById('kuNonRepudiation').checked,
+                        dataEncipherment: document.getElementById('kuDataEncipherment').checked,
+                        keyAgreement: document.getElementById('kuKeyAgreement').checked,
+                        keyCertSign: document.getElementById('kuKeyCertSign').checked,
+                        cRLSign: document.getElementById('kuCRLSign').checked,
+                        encipherOnly: document.getElementById('kuEncipherOnly').checked
+                    };
+                    extensions.push(keyUsage);
+
+                    // Extended Key Usage
+                    const extKeyUsage = [];
+                    if (document.getElementById('ekuServerAuth').checked) {
+                        extKeyUsage.push({ name: 'serverAuth' });
+                    }
+                    if (document.getElementById('ekuClientAuth').checked) {
+                        extKeyUsage.push({ name: 'clientAuth' });
+                    }
+                    if (document.getElementById('ekuCodeSigning').checked) {
+                        extKeyUsage.push({ name: 'codeSigning' });
+                    }
+                    if (document.getElementById('ekuEmailProtection').checked) {
+                        extKeyUsage.push({ name: 'emailProtection' });
+                    }
+                    if (document.getElementById('ekuTimeStamping').checked) {
+                        extKeyUsage.push({ name: 'timeStamping' });
+                    }
+                    if (document.getElementById('ekuOCSPSigning').checked) {
+                        extKeyUsage.push({ name: 'OCSPSigning' });
+                    }
+                    if (document.getElementById('ekuIpsecEndSystem').checked) {
+                        extKeyUsage.push({ name: 'ipsecEndSystem' });
+                    }
+                    if (document.getElementById('ekuIpsecTunnel').checked) {
+                        extKeyUsage.push({ name: 'ipsecTunnel' });
+                    }
+                    if (document.getElementById('ekuIpsecUser').checked) {
+                        extKeyUsage.push({ name: 'ipsecUser' });
+                    }
+                    if (extKeyUsage.length > 0) {
+                        extensions.push({
+                            name: 'extKeyUsage',
+                            ...Object.fromEntries(extKeyUsage.map(e => [e.name, true]))
+                        });
+                    }
+
+                    csr.setAttributes([{
+                        name: 'extensionRequest',
+                        extensions: extensions
+                    }]);
+
+                    // Get hash algorithm
+                    hashAlgo = document.getElementById('hashAlgorithm').value;
+
+                    // Sign the CSR
+                    console.log('Signing CSR with', hashAlgo);
+                    const md = hashAlgo === 'sha256' ? forge.md.sha256.create() :
+                               hashAlgo === 'sha384' ? forge.md.sha384.create() :
+                               forge.md.sha512.create();
+                    csr.sign(keys.privateKey, md);
+
+                    // Convert to PEM
+                    csrPem = forge.pki.certificationRequestToPem(csr);
+                    privateKeyPem = forge.pki.privateKeyToPem(keys.privateKey);
+
+                    // Build sanList for display
+                    if (san) {
+                        const domains = san.split('\n').map(d => d.trim()).filter(d => d.length > 0);
+                        sanList = domains.map(d => `DNS:${d}`).join(',');
+                    } else {
+                        sanList = `DNS:${commonName}`;
+                    }
+                }
+
+                // Prepare OpenSSL command for copying (after both branches)
+                const opensslCommand = keyType === 'ecdsa'
+                    ? `openssl ecparam -genkey -name prime256v1 -out ${commonName}.key\nopenssl req -new -key ${commonName}.key -out ${commonName}.csr -sha256 \\\n  -subj "/C=${country}/ST=${state}/L=${locality}/O=${organization}${organizationalUnit ? '/OU=' + organizationalUnit : ''}/CN=${commonName}"${sanList ? ' \\\n  -addext "subjectAltName=' + sanList + '"' : ''}`
+                    : `openssl req -new -newkey rsa:${keySize} -nodes -keyout ${commonName}.key -out ${commonName}.csr -${hashAlgo} \\\n  -subj "/C=${country}/ST=${state}/L=${locality}/O=${organization}${organizationalUnit ? '/OU=' + organizationalUnit : ''}/CN=${commonName}"${sanList ? ' \\\n  -addext "subjectAltName=' + sanList + '"' : ''}`;
+
+                // Prepare Key Usage string
+                const kuArray = [];
+                if (document.getElementById('kuDigitalSignature').checked) kuArray.push('Digital Signature');
+                if (document.getElementById('kuKeyEncipherment').checked) kuArray.push('Key Encipherment');
+                if (document.getElementById('kuNonRepudiation').checked) kuArray.push('Non-Repudiation');
+                if (document.getElementById('kuDataEncipherment').checked) kuArray.push('Data Encipherment');
+                if (document.getElementById('kuKeyAgreement').checked) kuArray.push('Key Agreement');
+                if (document.getElementById('kuKeyCertSign').checked) kuArray.push('Certificate Signing');
+                if (document.getElementById('kuCRLSign').checked) kuArray.push('CRL Signing');
+                if (document.getElementById('kuEncipherOnly').checked) kuArray.push('Encipher Only');
+                const keyUsageStr = kuArray.length > 0 ? kuArray.join(', ') : null;
+
+                // Prepare Extended Key Usage string
+                const ekuArray = [];
+                if (document.getElementById('ekuServerAuth').checked) ekuArray.push('Server Authentication');
+                if (document.getElementById('ekuClientAuth').checked) ekuArray.push('Client Authentication');
+                if (document.getElementById('ekuCodeSigning').checked) ekuArray.push('Code Signing');
+                if (document.getElementById('ekuEmailProtection').checked) ekuArray.push('Email Protection');
+                if (document.getElementById('ekuTimeStamping').checked) ekuArray.push('Time Stamping');
+                if (document.getElementById('ekuOCSPSigning').checked) ekuArray.push('OCSP Signing');
+                if (document.getElementById('ekuIpsecEndSystem').checked) ekuArray.push('IPsec End System');
+                if (document.getElementById('ekuIpsecTunnel').checked) ekuArray.push('IPsec Tunnel');
+                if (document.getElementById('ekuIpsecUser').checked) ekuArray.push('IPsec User');
+                const extKeyUsageStr = ekuArray.length > 0 ? ekuArray.join(', ') : null;
+
+                // Calculate SAN count from sanList
+                const sanCount = sanList ? sanList.split(',').length : 0;
+
+                // Save generated CSR data to localStorage with expiration (30 minutes)
+                const csrData = {
+                    csrPem,
+                    privateKeyPem,
+                    info: {
+                        commonName,
+                        organization,
+                        organizationalUnit,
+                        locality,
+                        state,
+                        country,
+                        keyType,
+                        keySize,
+                        hashAlgo,
+                        sanCount: sanCount,
+                        sanList,
+                        keyUsage: keyUsageStr,
+                        extKeyUsage: extKeyUsageStr,
+                        opensslCommand: opensslCommand
+                    },
+                    timestamp: Date.now(),
+                    expiresIn: 1800000 // 30 minutes in milliseconds
+                };
+                localStorage.setItem('csrData', JSON.stringify(csrData));
+                localStorage.setItem('csrGenerated', 'true');
+
+                // Display results
+                displayResults(csrPem, privateKeyPem, csrData.info);
+
+                // Show "View Generated CSR" link in subheader
+                document.getElementById('subnav-generated').style.display = 'block';
+
+                // Switch to generated view
+                switchView('generated');
+
+            } catch (error) {
+                console.error('Error generating CSR:', error);
+                alert('Error generating CSR: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        }
+
+        function displayResults(csrPem, privateKeyPem, info) {
+            const resultDiv = document.getElementById('generationResult');
+
+            // Store the OpenSSL command for the copy button
+            window.currentOpensslCommand = info.opensslCommand;
+
+            resultDiv.innerHTML = `
+                <div class="alert alert-success">
+                    CSR and private key generated successfully!
+                </div>
+
+                <details style="margin-bottom: 24px;">
+                    <summary style="cursor: pointer; padding: 12px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px; font-weight: 600; color: var(--color-fg-default);">
+                        📋 OpenSSL Commands (Manual Method)
+                    </summary>
+                    <div style="margin-top: 12px; padding: 16px; background: var(--color-canvas-default); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                        <p style="margin-bottom: 12px; color: var(--color-fg-muted);">If you prefer to generate your CSR using OpenSSL directly, here is the equivalent command based on your form values:</p>
+
+                        <div style="margin-bottom: 16px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                                <strong>Generate private key and CSR in one command:</strong>
+                                <button class="btn btn-secondary" style="padding: 4px 12px; font-size: 12px;" onclick="copyToClipboardText(window.currentOpensslCommand)">
+                                    📋 Copy
+                                </button>
+                            </div>
+                            <code style="display: block; padding: 12px; background: var(--color-canvas-inset); border: 1px solid var(--color-border-default); border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; overflow-x: auto; white-space: pre-wrap;">${info.opensslCommand}</code>
+                        </div>
+
+                        <div>
+                            <strong style="display: block; margin-bottom: 8px;">Verify your CSR:</strong>
+                            <code style="display: block; padding: 12px; background: var(--color-canvas-inset); border: 1px solid var(--color-border-default); border-radius: 6px; font-family: ui-monospace, monospace; font-size: 13px; overflow-x: auto;">openssl req -text -noout -verify -in ${info.commonName}.csr</code>
+                        </div>
+                    </div>
+                </details>
+
+                <div class="result-box">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <h3 style="margin: 0;">Certificate Signing Request (CSR)</h3>
+                        <button class="btn btn-secondary" style="padding: 4px 12px; font-size: 12px;" onclick="copyToClipboard('csrOutput')">
+                            📋 Copy
+                        </button>
+                    </div>
+                    <textarea readonly id="csrOutput">${csrPem}</textarea>
+                    <div class="button-group" style="margin-top: 12px;">
+                        <button class="btn btn-primary" onclick="downloadFile('${info.commonName}.csr', document.getElementById('csrOutput').value)">
+                            💾 Download CSR
+                        </button>
+                    </div>
+                </div>
+
+                <div class="result-box">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <h3 style="margin: 0;">Private Key (Keep Secure!)</h3>
+                        <button class="btn btn-secondary" style="padding: 4px 12px; font-size: 12px;" onclick="copyToClipboard('keyOutput')">
+                            📋 Copy
+                        </button>
+                    </div>
+                    <textarea readonly id="keyOutput">${privateKeyPem}</textarea>
+                    <div class="button-group" style="margin-top: 12px;">
+                        <button class="btn btn-primary" onclick="downloadFile('${info.commonName}.key', document.getElementById('keyOutput').value)">
+                            💾 Download Private Key
+                        </button>
+                    </div>
+                </div>
+
+                <div class="alert alert-info" style="margin-top: 24px;">
+                    <div>
+                        <strong>Next Steps:</strong><br>
+                        1. Submit the CSR to your Certificate Authority (CA)<br>
+                        2. Keep the private key secure and never share it<br>
+                        3. Once you receive the signed certificate, install it with the private key
+                    </div>
+                </div>
+
+                <div class="form-section" style="margin-top: 0;">
+                    <div class="section-header">Certificate Details</div>
+                    <div class="info-grid" style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                        <div style="font-weight: 600;">Common Name (CN):</div>
+                        <div>${info.commonName}</div>
+
+                        <div style="font-weight: 600;">Organization (O):</div>
+                        <div>${info.organization}</div>
+
+                        ${info.organizationalUnit ? `
+                        <div style="font-weight: 600;">Organizational Unit (OU):</div>
+                        <div>${info.organizationalUnit}</div>
+                        ` : ''}
+
+                        <div style="font-weight: 600;">Locality (L):</div>
+                        <div>${info.locality}</div>
+
+                        <div style="font-weight: 600;">State/Province (ST):</div>
+                        <div>${info.state}</div>
+
+                        <div style="font-weight: 600;">Country (C):</div>
+                        <div>${info.country}</div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="section-header">Key Information</div>
+                    <div class="info-grid" style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                        <div style="font-weight: 600;">Algorithm:</div>
+                        <div>${info.keyType === 'ecdsa' ? 'ECDSA P-256' : 'RSA'}</div>
+
+                        <div style="font-weight: 600;">Key Size:</div>
+                        <div>${info.keySize} bits</div>
+
+                        <div style="font-weight: 600;">Signature Algorithm:</div>
+                        <div>${info.hashAlgo ? info.hashAlgo.toUpperCase() : 'SHA-256'}</div>
+                    </div>
+                </div>
+
+                ${info.sanList ? `
+                <div class="form-section">
+                    <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
+                        <span>Subject Alternative Names</span>
+                        <button class="btn btn-secondary" style="padding: 4px 12px; font-size: 12px;" onclick="copyToClipboardText('${info.sanList.split(',').map(s => s.replace('DNS:', '').trim()).join('\\n')}')">
+                            📋 Copy
+                        </button>
+                    </div>
+                    <div style="padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px; white-space: pre-line;">${info.sanList.split(',').map(s => s.replace('DNS:', '').trim()).join('\n')}</div>
+                </div>
+                ` : ''}
+
+                ${info.keyUsage ? `
+                <div class="form-section">
+                    <div class="section-header">Key Usage</div>
+                    <div style="padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                        ${info.keyUsage}
+                    </div>
+                </div>
+                ` : ''}
+
+                ${info.extKeyUsage ? `
+                <div class="form-section">
+                    <div class="section-header">Extended Key Usage</div>
+                    <div style="padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                        ${info.extKeyUsage}
+                    </div>
+                </div>
+                ` : ''}
+            `;
+        }
+
+        function downloadFile(filename, content) {
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        }
+
+        function copyToClipboard(elementId) {
+            const element = document.getElementById(elementId);
+            element.select();
+            document.execCommand('copy');
+            showToast('Copied to clipboard!');
+        }
+
+        function copyToClipboardText(text) {
+            // Use modern clipboard API if available
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast('Copied to clipboard!');
+                }).catch(err => {
+                    // Fallback to older method
+                    fallbackCopyTextToClipboard(text);
+                });
+            } else {
+                fallbackCopyTextToClipboard(text);
+            }
+        }
+
+        function fallbackCopyTextToClipboard(text) {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-999999px';
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Copied to clipboard!');
+            } catch (err) {
+                showToast('Failed to copy to clipboard', 'error');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        function clearDecoder() {
+            document.getElementById('csrInput').value = '';
+            document.getElementById('csrFile').value = '';
+            document.getElementById('decodeResult').innerHTML = '';
+        }
+
+        function handleCSRFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const content = e.target.result;
+                document.getElementById('csrInput').value = content;
+
+                // Auto-decode after file is loaded
+                decodeCSR();
+
+                // Reset file input so the same file can be selected again
+                event.target.value = '';
+            };
+            reader.onerror = function(e) {
+                alert('Error reading file: ' + e.target.error);
+                // Reset file input on error too
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        async function decodeCSR() {
+            const csrPem = document.getElementById('csrInput').value.trim();
+            const resultDiv = document.getElementById('decodeResult');
+
+            if (!csrPem) {
+                resultDiv.innerHTML = '<div class="alert alert-danger">⚠️ Please paste a CSR to decode.</div>';
+                return;
+            }
+
+            try {
+                // Try to detect key type by attempting RSA decode first
+                let isRSA = true;
+                let csr = null;
+                let subject = {};
+                let keySize = 'Unknown';
+                let keyType = 'RSA';
+                let extensions = {};
+                let signatureStatus = 'Unknown';
+
+                try {
+                    // Try RSA decoding first
+                    csr = forge.pki.certificationRequestFromPem(csrPem);
+
+                    // Extract subject information
+                    csr.subject.attributes.forEach(attr => {
+                        subject[attr.shortName] = attr.value;
+                    });
+
+                    // Extract public key info
+                    const publicKey = csr.publicKey;
+                    keySize = publicKey.n ? publicKey.n.bitLength() : 'Unknown';
+
+                    // Extract extensions (SANs, Key Usage, Extended Key Usage)
+                    const attrs = csr.getAttribute({ name: 'extensionRequest' });
+                    if (attrs && attrs.extensions) {
+                        attrs.extensions.forEach(ext => {
+                            if (ext.name === 'subjectAltName') {
+                                extensions.san = ext.altNames.map(an => an.value).join(', ');
+                            } else if (ext.name === 'keyUsage') {
+                                const ku = [];
+                                if (ext.digitalSignature) ku.push('Digital Signature');
+                                if (ext.keyEncipherment) ku.push('Key Encipherment');
+                                if (ext.nonRepudiation) ku.push('Non-Repudiation');
+                                if (ext.dataEncipherment) ku.push('Data Encipherment');
+                                if (ext.keyAgreement) ku.push('Key Agreement');
+                                if (ext.keyCertSign) ku.push('Certificate Signing');
+                                if (ext.cRLSign) ku.push('CRL Signing');
+                                extensions.keyUsage = ku.join(', ');
+                            } else if (ext.name === 'extKeyUsage') {
+                                const eku = [];
+                                if (ext.serverAuth) eku.push('Server Authentication');
+                                if (ext.clientAuth) eku.push('Client Authentication');
+                                if (ext.codeSigning) eku.push('Code Signing');
+                                if (ext.emailProtection) eku.push('Email Protection');
+                                if (ext.timeStamping) eku.push('Time Stamping');
+                                if (ext.OCSPSigning) eku.push('OCSP Signing');
+                                if (ext.ipsecEndSystem) eku.push('IPsec End System');
+                                if (ext.ipsecTunnel) eku.push('IPsec Tunnel');
+                                if (ext.ipsecUser) eku.push('IPsec User');
+                                extensions.extKeyUsage = eku.join(', ');
+                            }
+                        });
+                    }
+
+                    // Verify signature
+                    try {
+                        const verified = csr.verify();
+                        signatureStatus = verified ? 'Valid' : 'Invalid';
+                    } catch (e) {
+                        signatureStatus = 'Verification Failed';
+                    }
+
+                } catch (rsaError) {
+                    // If RSA fails, it might be ECDSA - parse manually
+                    isRSA = false;
+                    keyType = 'ECDSA P-256';
+                    keySize = 256;
+
+                    // Parse ASN.1 manually
+                    const der = forge.util.decode64(csrPem.replace(/-----BEGIN CERTIFICATE REQUEST-----/, '').replace(/-----END CERTIFICATE REQUEST-----/, '').replace(/\s/g, ''));
+                    const asn1 = forge.asn1.fromDer(der);
+
+                    // CSR structure: SEQUENCE { certificationRequestInfo, signatureAlgorithm, signature }
+                    const certificationRequestInfo = asn1.value[0];
+                    const signatureAlgorithm = asn1.value[1];
+                    const signatureBitString = asn1.value[2];
+
+                    // Extract subject from certificationRequestInfo.value[1]
+                    const subjectSeq = certificationRequestInfo.value[1];
+                    subjectSeq.value.forEach(rdnSeq => {
+                        rdnSeq.value.forEach(attrSeq => {
+                            const oid = forge.asn1.derToOid(attrSeq.value[0].value);
+                            const value = attrSeq.value[1].value;
+
+                            // Map OIDs to attribute names
+                            const oidMap = {
+                                '2.5.4.3': 'CN',
+                                '2.5.4.10': 'O',
+                                '2.5.4.11': 'OU',
+                                '2.5.4.7': 'L',
+                                '2.5.4.8': 'ST',
+                                '2.5.4.6': 'C',
+                                '1.2.840.113549.1.9.1': 'emailAddress'
+                            };
+
+                            if (oidMap[oid]) {
+                                subject[oidMap[oid]] = value;
+                            }
+                        });
+                    });
+
+                    // Extract extensions from attributes (last element of certificationRequestInfo)
+                    const attributes = certificationRequestInfo.value[3];
+                    if (attributes && attributes.value) {
+                        attributes.value.forEach(attr => {
+                            try {
+                                // Look for extensionRequest (OID 1.2.840.113549.1.9.14)
+                                const attrOid = forge.asn1.derToOid(attr.value[0].value);
+                                if (attrOid === '1.2.840.113549.1.9.14') {
+                                    // Parse extensions - navigate through SET and SEQUENCE
+                                    const extensionsSet = attr.value[1];
+                                    if (extensionsSet && extensionsSet.value && extensionsSet.value[0]) {
+                                        const extensionsSeq = extensionsSet.value[0];
+                                        if (extensionsSeq && extensionsSeq.value) {
+                                            extensionsSeq.value.forEach(extSeq => {
+                                                try {
+                                                    if (extSeq.value && extSeq.value[0]) {
+                                                        const extOid = forge.asn1.derToOid(extSeq.value[0].value);
+
+                                                        // Subject Alternative Name (2.5.29.17)
+                                                        if (extOid === '2.5.29.17') {
+                                                            // Extension value is in an OCTET STRING, need to parse it
+                                                            const extValue = extSeq.value[1] || extSeq.value[2];
+                                                            if (extValue && extValue.value) {
+                                                                const sanSeq = forge.asn1.fromDer(extValue.value);
+                                                                const sanValues = sanSeq.value.map(san => san.value).join(', ');
+                                                                extensions.san = sanValues;
+                                                            }
+                                                        }
+
+                                                        // Key Usage (2.5.29.15)
+                                                        if (extOid === '2.5.29.15') {
+                                                            try {
+                                                                const extValue = extSeq.value[1] || extSeq.value[2];
+
+                                                                if (extValue && extValue.value && typeof extValue.value === 'string') {
+                                                                    const ku = [];
+
+                                                                    // extValue is OCTET STRING containing BIT STRING DER encoding
+                                                                    // BIT STRING format: tag(03) + length + unused_bits + data
+                                                                    const octets = extValue.value;
+
+                                                                    // Debug: log all bytes
+                                                                    console.log('Key Usage octets length:', octets.length);
+                                                                    console.log('Key Usage octets hex:', Array.from(octets).map(c => c.charCodeAt(0).toString(16).padStart(2, '0')).join(' '));
+
+                                                                    // Parse the BIT STRING manually
+                                                                    let idx = 0;
+
+                                                                    // Check if it starts with BIT STRING tag (0x03)
+                                                                    if (octets.charCodeAt(idx) === 0x03) {
+                                                                        idx++; // skip tag
+
+                                                                        // Skip length byte
+                                                                        idx++;
+
+                                                                        // Skip unused bits byte
+                                                                        idx++;
+
+                                                                        // Now we're at the actual Key Usage bits
+                                                                        if (idx < octets.length) {
+                                                                            const bits = octets.charCodeAt(idx);
+                                                                            console.log('Key Usage bits at index', idx, ':', bits.toString(16));
+
+                                                                            // Bit positions in Key Usage BIT STRING:
+                                                                            if (bits & 0x80) ku.push('Digital Signature');
+                                                                            if (bits & 0x40) ku.push('Non-Repudiation');
+                                                                            if (bits & 0x20) ku.push('Key Encipherment');
+                                                                            if (bits & 0x10) ku.push('Data Encipherment');
+                                                                            if (bits & 0x08) ku.push('Key Agreement');
+                                                                            if (bits & 0x04) ku.push('Certificate Signing');
+                                                                            if (bits & 0x02) ku.push('CRL Signing');
+                                                                            if (bits & 0x01) ku.push('Encipher Only');
+
+                                                                            // Check second byte if present
+                                                                            if (idx + 1 < octets.length) {
+                                                                                const bits2 = octets.charCodeAt(idx + 1);
+                                                                                if (bits2 & 0x80) ku.push('Decipher Only');
+                                                                            }
+                                                                        }
+                                                                    } else {
+                                                                        // No BIT STRING wrapper - value is directly the bits
+                                                                        const bits = octets.charCodeAt(0);
+                                                                        if (bits & 0x80) ku.push('Digital Signature');
+                                                                        if (bits & 0x40) ku.push('Non-Repudiation');
+                                                                        if (bits & 0x20) ku.push('Key Encipherment');
+                                                                        if (bits & 0x10) ku.push('Data Encipherment');
+                                                                        if (bits & 0x08) ku.push('Key Agreement');
+                                                                        if (bits & 0x04) ku.push('Certificate Signing');
+                                                                        if (bits & 0x02) ku.push('CRL Signing');
+                                                                        if (bits & 0x01) ku.push('Encipher Only');
+                                                                    }
+
+                                                                    extensions.keyUsage = ku.length > 0 ? ku.join(', ') : 'None';
+                                                                }
+                                                            } catch (kuErr) {
+                                                                console.warn('Error parsing Key Usage:', kuErr);
+                                                                extensions.keyUsage = 'Present (parsing error)';
+                                                            }
+                                                        }
+
+                                                        // Extended Key Usage (2.5.29.37)
+                                                        if (extOid === '2.5.29.37') {
+                                                            try {
+                                                                const extValue = extSeq.value[1] || extSeq.value[2];
+                                                                if (extValue && extValue.value) {
+                                                                    const ekuSeq = forge.asn1.fromDer(extValue.value);
+                                                                    const eku = [];
+
+                                                                    // Map OIDs to names
+                                                                    const ekuOidMap = {
+                                                                        '1.3.6.1.5.5.7.3.1': 'Server Authentication',
+                                                                        '1.3.6.1.5.5.7.3.2': 'Client Authentication',
+                                                                        '1.3.6.1.5.5.7.3.3': 'Code Signing',
+                                                                        '1.3.6.1.5.5.7.3.4': 'Email Protection',
+                                                                        '1.3.6.1.5.5.7.3.8': 'Time Stamping',
+                                                                        '1.3.6.1.5.5.7.3.9': 'OCSP Signing',
+                                                                        '1.3.6.1.5.5.7.3.5': 'IPsec End System',
+                                                                        '1.3.6.1.5.5.7.3.6': 'IPsec Tunnel',
+                                                                        '1.3.6.1.5.5.7.3.7': 'IPsec User'
+                                                                    };
+
+                                                                    ekuSeq.value.forEach(ekuOidAsn1 => {
+                                                                        const ekuOid = forge.asn1.derToOid(ekuOidAsn1.value);
+                                                                        if (ekuOidMap[ekuOid]) {
+                                                                            eku.push(ekuOidMap[ekuOid]);
+                                                                        }
+                                                                    });
+
+                                                                    extensions.extKeyUsage = eku.length > 0 ? eku.join(', ') : 'None';
+                                                                }
+                                                            } catch (ekuErr) {
+                                                                console.warn('Error parsing Extended Key Usage:', ekuErr);
+                                                                extensions.extKeyUsage = 'Present (parsing error)';
+                                                            }
+                                                        }
+                                                    }
+                                                } catch (extErr) {
+                                                    console.warn('Error parsing individual extension:', extErr);
+                                                }
+                                            });
+                                        }
+                                    }
+                                }
+                            } catch (attrErr) {
+                                console.warn('Error parsing attribute:', attrErr);
+                            }
+                        });
+                    }
+
+                    // Verify ECDSA signature using Web Crypto API
+                    try {
+                        // Extract public key from certificationRequestInfo.value[2]
+                        const subjectPublicKeyInfo = certificationRequestInfo.value[2];
+
+                        // Convert public key to SPKI format for Web Crypto API
+                        const spkiDer = forge.asn1.toDer(subjectPublicKeyInfo).getBytes();
+                        const spkiArray = new Uint8Array(spkiDer.length);
+                        for (let i = 0; i < spkiDer.length; i++) {
+                            spkiArray[i] = spkiDer.charCodeAt(i);
+                        }
+
+                        // Import the public key
+                        const publicKey = await window.crypto.subtle.importKey(
+                            'spki',
+                            spkiArray,
+                            {
+                                name: 'ECDSA',
+                                namedCurve: 'P-256'
+                            },
+                            false,
+                            ['verify']
+                        );
+
+                        // Get the data that was signed (certificationRequestInfo)
+                        const tbsBytes = forge.asn1.toDer(certificationRequestInfo).getBytes();
+                        const tbsArray = new Uint8Array(tbsBytes.length);
+                        for (let i = 0; i < tbsBytes.length; i++) {
+                            tbsArray[i] = tbsBytes.charCodeAt(i);
+                        }
+
+                        // Extract signature from BIT STRING
+                        // The signature is in DER format within the BIT STRING
+                        let signatureBytes;
+                        let sigAsn1;
+
+                        // forge's ASN.1 parser stores BIT STRING differently depending on how it was parsed
+                        if (typeof signatureBitString.value === 'string') {
+                            signatureBytes = signatureBitString.value;
+
+                            // BIT STRING value format: first byte is unused bits count (0x00), rest is data
+                            // Check if first byte looks like unused bits count (should be 0-7)
+                            const firstByte = signatureBytes.charCodeAt(0);
+                            if (firstByte >= 0 && firstByte <= 7 && signatureBytes.length > 1) {
+                                // Skip the unused bits byte
+                                signatureBytes = signatureBytes.substring(1);
+                            }
+
+                            // Verify we have enough bytes
+                            if (signatureBytes.length < 8) {
+                                throw new Error('Signature too short: ' + signatureBytes.length + ' bytes');
+                            }
+
+                            // Parse DER signature to get r and s values
+                            sigAsn1 = forge.asn1.fromDer(signatureBytes);
+
+                        } else if (typeof signatureBitString.value === 'object') {
+                            // forge already parsed it - the value IS the signature data as bytes
+                            // We need to convert the BIT STRING to its raw DER bytes
+                            // Get the DER encoding of the entire BIT STRING, then extract the payload
+                            const bitStringDer = forge.asn1.toDer(signatureBitString).getBytes();
+
+                            // BIT STRING DER: tag(0x03) + length + unused_bits(0x00) + signature
+                            // Skip tag (1 byte) + length (1-3 bytes typically) + unused bits (1 byte)
+                            // For simplicity, re-parse to get just the content
+
+                            // Actually, let's just get the hex representation and decode
+                            // signatureBitString should have the raw bits - try to access them differently
+
+                            // The value object might have the bytes in a buffer property
+                            if (signatureBitString.value.data) {
+                                signatureBytes = signatureBitString.value.data;
+                            } else {
+                                // Try converting the entire BIT STRING back to DER and extracting
+                                // Parse the tag-length-value structure manually
+                                let idx = 0;
+                                idx++; // skip tag
+
+                                // Parse length
+                                let len = bitStringDer.charCodeAt(idx++);
+                                if (len & 0x80) {
+                                    const numLenBytes = len & 0x7f;
+                                    len = 0;
+                                    for (let i = 0; i < numLenBytes; i++) {
+                                        len = (len << 8) | bitStringDer.charCodeAt(idx++);
+                                    }
+                                }
+
+                                // Skip unused bits byte
+                                idx++;
+
+                                // Rest is the signature
+                                signatureBytes = bitStringDer.substring(idx);
+                            }
+
+                            if (signatureBytes.length < 8) {
+                                throw new Error('Signature too short: ' + signatureBytes.length + ' bytes');
+                            }
+
+                            // Parse DER signature
+                            sigAsn1 = forge.asn1.fromDer(signatureBytes);
+                        } else {
+                            console.error('Unexpected signatureBitString.value type:', typeof signatureBitString.value);
+                            throw new Error('Unexpected signature format: ' + typeof signatureBitString.value);
+                        }
+                        const r = sigAsn1.value[0].value;
+                        const s = sigAsn1.value[1].value;
+
+                        // Convert r and s to fixed 32-byte arrays (P-256 uses 32 bytes)
+                        const rBytes = new Uint8Array(r.length);
+                        const sBytes = new Uint8Array(s.length);
+                        for (let i = 0; i < r.length; i++) {
+                            rBytes[i] = r.charCodeAt(i);
+                        }
+                        for (let i = 0; i < s.length; i++) {
+                            sBytes[i] = s.charCodeAt(i);
+                        }
+
+                        // Ensure r and s are exactly 32 bytes (pad or trim as needed)
+                        const r32 = new Uint8Array(32);
+                        const s32 = new Uint8Array(32);
+                        if (rBytes.length <= 32) {
+                            r32.set(rBytes, 32 - rBytes.length);
+                        } else {
+                            r32.set(rBytes.slice(rBytes.length - 32));
+                        }
+                        if (sBytes.length <= 32) {
+                            s32.set(sBytes, 32 - sBytes.length);
+                        } else {
+                            s32.set(sBytes.slice(sBytes.length - 32));
+                        }
+
+                        // Concatenate r and s for IEEE P1363 format
+                        const signatureP1363 = new Uint8Array(64);
+                        signatureP1363.set(r32, 0);
+                        signatureP1363.set(s32, 32);
+
+                        // Determine hash algorithm from signature algorithm OID
+                        const sigAlgOid = forge.asn1.derToOid(signatureAlgorithm.value[0].value);
+                        const hashAlgoMap = {
+                            '1.2.840.10045.4.3.2': 'SHA-256',
+                            '1.2.840.10045.4.3.3': 'SHA-384',
+                            '1.2.840.10045.4.3.4': 'SHA-512'
+                        };
+                        const hashAlgoName = hashAlgoMap[sigAlgOid] || 'SHA-256';
+
+                        // Verify the signature
+                        const isValid = await window.crypto.subtle.verify(
+                            {
+                                name: 'ECDSA',
+                                hash: { name: hashAlgoName }
+                            },
+                            publicKey,
+                            signatureP1363,
+                            tbsArray
+                        );
+
+                        signatureStatus = isValid ? 'Valid' : 'Invalid';
+
+                    } catch (verifyError) {
+                        console.error('ECDSA verification error:', verifyError);
+                        signatureStatus = 'Verification Failed: ' + verifyError.message;
+                    }
+                }
+
+                // Display results
+                resultDiv.innerHTML = `
+                    <div class="form-section">
+                        <div class="section-header">CSR Details</div>
+
+                        <div class="info-grid" style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                            <div style="font-weight: 600;">Common Name (CN):</div>
+                            <div>${subject.CN || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">Organization (O):</div>
+                            <div>${subject.O || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">Organizational Unit (OU):</div>
+                            <div>${subject.OU || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">Locality (L):</div>
+                            <div>${subject.L || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">State/Province (ST):</div>
+                            <div>${subject.ST || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">Country (C):</div>
+                            <div>${subject.C || 'Not specified'}</div>
+
+                            <div style="font-weight: 600;">Email Address:</div>
+                            <div>${subject.emailAddress || 'Not specified'}</div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <div class="section-header">Key Information</div>
+
+                        <div class="info-grid" style="display: grid; grid-template-columns: 200px 1fr; gap: 12px; padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                            <div style="font-weight: 600;">Algorithm:</div>
+                            <div>${keyType}</div>
+
+                            <div style="font-weight: 600;">Key Size:</div>
+                            <div>${keySize} bits</div>
+
+                            <div style="font-weight: 600;">Signature Status:</div>
+                            <div style="color: ${signatureStatus.includes('Valid') ? 'var(--color-success)' : signatureStatus.includes('Not Verified') ? 'var(--color-warning)' : 'var(--color-danger)'};">${signatureStatus}</div>
+                        </div>
+                    </div>
+
+                    ${extensions.san ? `
+                    <div class="form-section">
+                        <div class="section-header">Subject Alternative Names</div>
+                        <div style="padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px; white-space: pre-line;">${extensions.san.split(', ').join('\n')}</div>
+                    </div>
+                    ` : ''}
+
+                    ${extensions.keyUsage ? `
+                    <div class="form-section">
+                        <div class="section-header">Key Usage</div>
+                        <div style="padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                            ${extensions.keyUsage}
+                        </div>
+                    </div>
+                    ` : ''}
+
+                    ${extensions.extKeyUsage ? `
+                    <div class="form-section">
+                        <div class="section-header">Extended Key Usage</div>
+                        <div style="padding: 16px; background: var(--color-canvas-subtle); border: 1px solid var(--color-border-default); border-radius: 6px;">
+                            ${extensions.extKeyUsage}
+                        </div>
+                    </div>
+                    ` : ''}
+                `;
+
+            } catch (error) {
+                console.error('Error decoding CSR:', error);
+                resultDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        ⚠️ <strong>Error decoding CSR:</strong><br>
+                        ${error.message}<br><br>
+                        Please ensure you've pasted a valid PEM-encoded CSR including the BEGIN and END markers.
+                    </div>
+                `;
+            }
+        }
+
+        // Domain validation regex - TLD must be letters only, no numbers
+        const domainRegex = /^([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$|^\*\.([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
+
+        // Real-time validation for Common Name
+        document.getElementById('commonName').addEventListener('input', function() {
+            const cn = this.value.trim();
+            const errorDiv = document.getElementById('commonName-error');
+            const sanField = document.getElementById('san');
+
+            // Validate domain
+            if (cn && !domainRegex.test(cn)) {
+                this.classList.add('invalid');
+                this.classList.remove('valid');
+                errorDiv.style.display = 'block';
+            } else if (cn) {
+                this.classList.remove('invalid');
+                this.classList.add('valid');
+                errorDiv.style.display = 'none';
+            } else {
+                this.classList.remove('invalid', 'valid');
+                errorDiv.style.display = 'none';
+            }
+
+            // Auto-populate SAN field
+            if (!cn) {
+                // If common name is cleared, clear SAN field too
+                sanField.value = '';
+                return;
+            }
+
+            // Get current SAN entries
+            const sanLines = sanField.value.split('\n').map(line => line.trim()).filter(line => line);
+
+            // Check if first line is different from current CN
+            if (sanLines.length === 0 || sanLines[0] !== cn) {
+                // Remove old CN if it exists at the start
+                if (sanLines.length > 0) {
+                    sanLines[0] = cn;
+                } else {
+                    sanLines.unshift(cn);
+                }
+                sanField.value = sanLines.join('\n');
+            }
+
+            // Trigger SAN validation
+            sanField.dispatchEvent(new Event('input'));
+        });
+
+        // Real-time validation for SAN field
+        document.getElementById('san').addEventListener('input', function() {
+            const san = this.value.trim();
+            const errorDiv = document.getElementById('san-error');
+
+            if (!san) {
+                this.classList.remove('invalid', 'valid');
+                errorDiv.style.display = 'none';
+                return;
+            }
+
+            const domains = san.split('\n').map(d => d.trim()).filter(d => d.length > 0);
+            let invalidDomain = null;
+
+            for (const domain of domains) {
+                if (!domainRegex.test(domain)) {
+                    invalidDomain = domain;
+                    break;
+                }
+            }
+
+            if (invalidDomain) {
+                this.classList.add('invalid');
+                this.classList.remove('valid');
+                errorDiv.textContent = `Invalid domain: "${invalidDomain}"`;
+                errorDiv.style.display = 'block';
+            } else {
+                this.classList.remove('invalid');
+                this.classList.add('valid');
+                errorDiv.style.display = 'none';
+            }
+        });
+
+        // URL routing - load view based on hash
+        function loadViewFromURL() {
+            const hash = window.location.hash.replace('#', '') || 'generate';
+
+            document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+            document.querySelectorAll('.subheader-item').forEach(item => item.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            if (hash === 'decode') {
+                document.getElementById('decode').classList.add('active');
+                document.getElementById('nav-decode').classList.add('active');
+                document.getElementById('subheader-generate').classList.remove('active');
+            } else if (hash === 'generated') {
+                document.getElementById('generated').classList.add('active');
+                document.getElementById('nav-generate').classList.add('active');
+
+                // Only show subheader if "View Generated CSR" is visible
+                const viewGeneratedLink = document.getElementById('subnav-generated');
+                if (viewGeneratedLink.style.display === 'block') {
+                    document.getElementById('subheader-generate').classList.add('active');
+                    document.getElementById('subnav-generated').classList.add('active');
+                }
+            } else {
+                document.getElementById('generate').classList.add('active');
+                document.getElementById('nav-generate').classList.add('active');
+
+                // Only show subheader if "View Generated CSR" is visible
+                const viewGeneratedLink = document.getElementById('subnav-generated');
+                if (viewGeneratedLink.style.display === 'block') {
+                    document.getElementById('subheader-generate').classList.add('active');
+                }
+            }
+        }
+
+        // Handle browser back/forward buttons
+        window.addEventListener('popstate', function(event) {
+            loadViewFromURL();
+        });
+
+        // Clear placeholder text on focus, restore on blur if empty
+        document.addEventListener('DOMContentLoaded', function() {
+            // Check if CSR was previously generated and restore it
+            if (localStorage.getItem('csrGenerated') === 'true') {
+                // Restore the generated CSR data if available and not expired
+                const csrDataStr = localStorage.getItem('csrData');
+                if (csrDataStr) {
+                    try {
+                        const csrData = JSON.parse(csrDataStr);
+
+                        // Check if data has expired (default 30 minutes)
+                        const now = Date.now();
+                        const age = now - csrData.timestamp;
+
+                        if (age < csrData.expiresIn) {
+                            // Data is still valid
+                            document.getElementById('subnav-generated').style.display = 'block';
+                            displayResults(csrData.csrPem, csrData.privateKeyPem, csrData.info);
+                        } else {
+                            // Data has expired, clear it
+                            localStorage.removeItem('csrData');
+                            localStorage.removeItem('csrGenerated');
+                        }
+                    } catch (e) {
+                        console.error('Error loading saved CSR data:', e);
+                        // Clear corrupted or outdated data
+                        localStorage.removeItem('csrData');
+                        localStorage.removeItem('csrGenerated');
+                        // Hide the generated CSR link since data is invalid
+                        document.getElementById('subnav-generated').style.display = 'none';
+                    }
+                } else {
+                    // No data found, clear the flag
+                    localStorage.removeItem('csrGenerated');
+                }
+            }
+
+            // Load initial view from URL
+            loadViewFromURL();
+
+            const inputs = document.querySelectorAll('input[type="text"], input[type="email"], textarea');
+
+            inputs.forEach(input => {
+                const originalPlaceholder = input.placeholder;
+
+                input.addEventListener('focus', function() {
+                    this.placeholder = '';
+                });
+
+                input.addEventListener('blur', function() {
+                    if (!this.value) {
+                        this.placeholder = originalPlaceholder;
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
